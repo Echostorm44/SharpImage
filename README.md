@@ -302,26 +302,6 @@ The test suite uses [TUnit](https://github.com/thomhurst/TUnit) and covers:
 - **Effect coverage** — each effect tested with multiple parameter combinations
 - **Composite math** — blend mode output verified against manual calculations
 
-## Contributing
-
-Contributions are welcome. Please:
-
-1. Fork the repository
-2. Create a feature branch
-3. Write tests for new functionality
-4. Ensure all existing tests pass: `dotnet run --project tests/SharpImage.Tests -c Release`
-5. Run benchmarks to check for regressions: `dotnet run --project benchmarks/SharpImage.Benchmarks -c Release -- --filter *YourArea*`
-6. Submit a pull request
-
-### Code Style
-
-- **PascalCase** for public members, types, methods, properties
-- **camelCase** for local variables and private fields
-- Prefer `struct` over `class` for small data types
-- Use `Span<T>` and `stackalloc` in hot paths
-- No dependency injection — direct static method calls
-- Keep files focused but don't create separate files for small DTOs
-
 ## License
 
 Licensed under the [Apache License 2.0](LICENSE).
