@@ -165,7 +165,144 @@ public class ExrCoderTests
         await Assert.That(r).IsGreaterThan(100).And.IsLessThan(160);
     }
 
+    // Files ffmpeg's exr encoder (an OpenEXR writer of its own) made from the same 64×48 pattern (see PatternAt), fed
+    // to it as planar floats: RLE, ZIP1 and ZIP16, half and float. ffmpeg premultiplies colour by alpha, as OpenEXR
+    // defines RGBA, so the RGBA files hold the pattern's colour times its alpha. (Godot's own tinyexr reads what
+    // SharpImage writes; it writes PIZ, which SharpImage doesn't read.)
+    [Test]
+    [Arguments("ffmpeg_zip16_float_rgba.exr", true, 1)]
+    [Arguments("ffmpeg_rle_float_rgba.exr", true, 1)]
+    [Arguments("ffmpeg_rle_half_rgba.exr", true, 33)]
+    [Arguments("ffmpeg_zip1_half_rgb.exr", false, 33)]
+    public async Task Exr_ReadsFfmpegFiles(string name, bool alpha, int tolerance)
+    {
+        var decoded = ExrCoder.Decode(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "TestAssets", "exr_interop", name)));
+
+        await Assert.That(decoded.Columns).IsEqualTo((uint)PatternWidth);
+        await Assert.That(decoded.Rows).IsEqualTo((uint)PatternHeight);
+        await Assert.That(decoded.HasAlpha).IsEqualTo(alpha);
+        await Assert.That(WorstDifferenceFromPattern(decoded, premultiplied: alpha)).IsLessThanOrEqualTo(tolerance);
+    }
+
+    // Float keeps every 16-bit level exactly, whichever compression; half keeps about 11 bits.
+    [Test]
+    [Arguments((byte)0, ExrPixelType.Float, 0)]
+    [Arguments((byte)1, ExrPixelType.Float, 0)]
+    [Arguments((byte)2, ExrPixelType.Float, 0)]
+    [Arguments((byte)3, ExrPixelType.Float, 0)]
+    [Arguments((byte)1, ExrPixelType.Half, 33)]
+    [Arguments((byte)3, ExrPixelType.Half, 33)]
+    public async Task Exr_RoundTrip_Pattern(byte compression, ExrPixelType pixelType, int tolerance)
+    {
+        var decoded = ExrCoder.Decode(ExrCoder.Encode(Pattern(), compression, pixelType));
+        await Assert.That(decoded.HasAlpha).IsTrue();
+        await Assert.That(WorstDifferenceFromPattern(decoded)).IsLessThanOrEqualTo(tolerance);
+    }
+
+    [Test]
+    public async Task Exr_Float_IsDeclaredAndBiggerThanHalf()
+    {
+        var frame = Pattern();
+        byte[] half = ExrCoder.Encode(frame, 0, ExrPixelType.Half);
+        byte[] full = ExrCoder.Encode(frame, 0, ExrPixelType.Float);
+        // The first channel's type follows its name "A\0" in the chlist: 2 is FLOAT.
+        int at = IndexOf(full, "chlist"u8) + "chlist\0"u8.Length + 4 + 2;
+        await Assert.That(BitConverter.ToInt32(full, at)).IsEqualTo(2);
+        await Assert.That(full.Length - half.Length).IsEqualTo(PatternWidth * PatternHeight * 4 * 2);
+    }
+
+    // OpenEXR's ZIP blocks are zlib streams; the first block of a compressed file starts with a zlib header.
+    [Test]
+    public async Task Exr_Zip_WritesZlibStreams()
+    {
+        byte[] encoded = ExrCoder.Encode(CreateGradientFrame(64, 64), compressionType: 3);
+        int headerEnd = IndexOf(encoded, "screenWindowWidth"u8) + "screenWindowWidth\0float\0"u8.Length + 4 + 4 + 1;
+        long firstBlock = BitConverter.ToInt64(encoded, headerEnd);
+        int size = BitConverter.ToInt32(encoded, (int)firstBlock + 4);
+        await Assert.That(size).IsLessThan(64 * 16 * 3 * 2);
+        await Assert.That(encoded[firstBlock + 8]).IsEqualTo((byte)0x78);
+        await Assert.That((encoded[firstBlock + 8] * 256 + encoded[firstBlock + 9]) % 31).IsEqualTo(0);
+    }
+
+    // Noise doesn't compress: such blocks are stored as they are, which readers know by their size.
+    [Test]
+    [Arguments((byte)1)]
+    [Arguments((byte)2)]
+    [Arguments((byte)3)]
+    public async Task Exr_IncompressibleBlocks_RoundTrip(byte compression)
+    {
+        var random = new Random(7);
+        var frame = new ImageFrame();
+        frame.Initialize(40, 20, ColorspaceType.SRGB, false);
+        for (int y = 0; y < 20; y++)
+        {
+            var row = frame.GetPixelRowForWrite(y);
+            for (int i = 0; i < row.Length; i++)
+                row[i] = (ushort)random.Next(65536);
+        }
+
+        var decoded = ExrCoder.Decode(ExrCoder.Encode(frame, compression, ExrPixelType.Float));
+        int worst = 0;
+        for (int y = 0; y < 20; y++)
+        {
+            var a = frame.GetPixelRow(y);
+            var b = decoded.GetPixelRow(y);
+            for (int i = 0; i < a.Length; i++)
+                worst = Math.Max(worst, Math.Abs(a[i] - b[i]));
+        }
+        await Assert.That(worst).IsEqualTo(0);
+    }
+
     #region Helpers
+
+    private const int PatternWidth = 64, PatternHeight = 48;
+
+    // The 16-bit levels of the interop pattern; the Godot and ffmpeg fixtures were made from the same numbers.
+    private static int[] PatternAt(int x, int y) =>
+    [
+        (int)Math.Round(65535.0 * x / (PatternWidth - 1), MidpointRounding.AwayFromZero),
+        (int)Math.Round(65535.0 * y / (PatternHeight - 1), MidpointRounding.AwayFromZero),
+        (x * 7919 + y * 104729) % 65536,
+        (x + y) % 2 == 0 ? 16384 : 49151,
+    ];
+
+    private static ImageFrame Pattern()
+    {
+        var frame = new ImageFrame();
+        frame.Initialize(PatternWidth, PatternHeight, ColorspaceType.SRGB, true);
+        for (int y = 0; y < PatternHeight; y++)
+        {
+            var row = frame.GetPixelRowForWrite(y);
+            for (int x = 0; x < PatternWidth; x++)
+            {
+                var levels = PatternAt(x, y);
+                for (int c = 0; c < 4; c++)
+                    row[x * 4 + c] = (ushort)levels[c];
+            }
+        }
+        return frame;
+    }
+
+    private static int WorstDifferenceFromPattern(ImageFrame frame, bool premultiplied = false)
+    {
+        int channels = frame.HasAlpha ? 4 : 3, worst = 0;
+        for (int y = 0; y < PatternHeight; y++)
+        {
+            var row = frame.GetPixelRow(y);
+            for (int x = 0; x < PatternWidth; x++)
+            {
+                var levels = PatternAt(x, y);
+                for (int c = 0; c < channels; c++)
+                {
+                    double want = premultiplied && c < 3 ? levels[c] * (levels[3] / 65535.0) : levels[c];
+                    worst = Math.Max(worst, (int)Math.Ceiling(Math.Abs(row[x * channels + c] - want)));
+                }
+            }
+        }
+        return worst;
+    }
+
+    private static int IndexOf(byte[] data, ReadOnlySpan<byte> what) => data.AsSpan().IndexOf(what);
 
     private static ImageFrame CreateSolidFrame(int w, int h, byte r, byte g, byte b, byte a = 255)
     {

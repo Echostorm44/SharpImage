@@ -13,6 +13,15 @@ using System.Text;
 
 namespace SharpImage.Formats;
 
+/// <summary>The sample type <see cref="ExrCoder.Encode"/> writes, numbered as in OpenEXR.</summary>
+public enum ExrPixelType
+{
+    /// <summary>16-bit float.</summary>
+    Half = 1,
+    /// <summary>32-bit float.</summary>
+    Float = 2,
+}
+
 /// <summary>
 /// Reads and writes images in the OpenEXR format. Supports HALF (16-bit float) and FLOAT (32-bit float)
 /// pixel data with ZIP, ZIPS, RLE, PIZ, and no compression.
@@ -189,9 +198,10 @@ public static class ExrCoder
             byte[] uncompressed;
             int uncompressedSize = blockLines * bytesPerPixelRow;
 
-            if (compression == CompressionNone)
+            // As in OpenEXR, a block that compression wouldn't shrink is stored as it is, whatever the file's compression.
+            if (compression == CompressionNone || compressedSize >= uncompressedSize)
             {
-                uncompressed = data.AsSpan(blockPos, compressedSize).ToArray();
+                uncompressed = data.AsSpan(blockPos, uncompressedSize).ToArray();
             }
             else if (compression == CompressionZip || compression == CompressionZips)
             {
@@ -288,13 +298,25 @@ public static class ExrCoder
     #region Write
 
     /// <summary>
-    /// Encodes an ImageFrame as OpenEXR data with ZIP compression and HALF pixel type.
+    /// Encodes an ImageFrame as OpenEXR data, by default ZIP-compressed with HALF (16-bit float) samples.
     /// </summary>
-    public static byte[] Encode(ImageFrame image, byte compressionType = CompressionZip)
+    /// <param name="image">The image to write.</param>
+    /// <param name="compressionType">0 none, 1 RLE, 2 ZIPS (one line a block), 3 ZIP (16 lines a block).</param>
+    /// <param name="pixelType">
+    /// The sample type: <see cref="ExrPixelType.Half"/> (about 11 bits of precision, half the size) or
+    /// <see cref="ExrPixelType.Float"/> (32-bit, which keeps every one of the frame's 16-bit levels, as heightmaps need).
+    /// </param>
+    public static byte[] Encode(ImageFrame image, byte compressionType = CompressionZip, ExrPixelType pixelType = ExrPixelType.Half)
     {
+        if (compressionType > CompressionZip)
+            throw new NotSupportedException($"EXR compression type {compressionType} can't be written; use 0 (none), 1 (RLE), 2 (ZIPS) or 3 (ZIP).");
+        if (pixelType != ExrPixelType.Half && pixelType != ExrPixelType.Float)
+            throw new ArgumentOutOfRangeException(nameof(pixelType), pixelType, "EXR samples are written as Half or Float.");
+
         int width = (int)image.Columns;
         int height = (int)image.Rows;
         int imgChannels = image.HasAlpha ? 4 : 3;
+        int sampleSize = pixelType == ExrPixelType.Float ? 4 : 2;
 
         using var ms = new MemoryStream();
         using var bw = new BinaryWriter(ms, Encoding.ASCII, leaveOpen: true);
@@ -318,7 +340,7 @@ public static class ExrCoder
             foreach (var name in channelNames)
             {
                 WriteNullString(chBw, name);
-                chBw.Write(PixelTypeHalf); // pixel type = HALF
+                chBw.Write((int)pixelType);
                 chBw.Write((byte)0);       // pLinear (unused)
                 chBw.Write((short)0);      // padding (3 bytes for alignment - but EXR is densely packed, so just reserved)
                 chBw.Write((byte)0);       // extra padding byte
@@ -375,7 +397,7 @@ public static class ExrCoder
         };
 
         int blockCount = (height + scanlinesPerBlock - 1) / scanlinesPerBlock;
-        int bytesPerHalfRow = channelNames.Length * width * 2; // 2 bytes per HALF per pixel per channel
+        int bytesPerRow = channelNames.Length * width * sampleSize;
 
         // Reserve space for offset table
         long offsetTablePos = ms.Position;
@@ -393,7 +415,7 @@ public static class ExrCoder
             int blockLines = Math.Min(scanlinesPerBlock, height - startY);
 
             // Build uncompressed scanline data (non-interleaved by channel, alphabetical)
-            int uncompSize = blockLines * bytesPerHalfRow;
+            int uncompSize = blockLines * bytesPerRow;
             byte[] uncompressed = new byte[uncompSize];
             int dstOff = 0;
 
@@ -417,9 +439,11 @@ public static class ExrCoder
                     for (int x = 0; x < width; x++)
                     {
                         float val = (float)(srcRow[x * imgChannels + chIdx] * Quantum.Scale);
-                        Half half = (Half)val;
-                        BinaryPrimitives.WriteHalfLittleEndian(uncompressed.AsSpan(dstOff), half);
-                        dstOff += 2;
+                        if (pixelType == ExrPixelType.Float)
+                            BinaryPrimitives.WriteSingleLittleEndian(uncompressed.AsSpan(dstOff), val);
+                        else
+                            BinaryPrimitives.WriteHalfLittleEndian(uncompressed.AsSpan(dstOff), (Half)val);
+                        dstOff += sampleSize;
                     }
                 }
             }
@@ -470,60 +494,69 @@ public static class ExrCoder
     #region Compression
 
     /// <summary>
-    /// Applies the EXR byte predictor: delta + interleave bytes.
-    /// Each scanline's bytes are delta-encoded, then even/odd bytes are separated.
+    /// OpenEXR's byte predictor, as its ZIP and RLE compressors apply it (ImfZip / ImfRle): first the bytes are
+    /// reordered, even positions into the first half and odd into the second; then each byte after the first becomes
+    /// its difference from the one before, plus 128.
     /// </summary>
     private static byte[] ApplyPredictor(byte[] data)
     {
         int n = data.Length;
         byte[] result = new byte[n];
+        if (n == 0)
+            return result;
 
-        // Step 1: Delta encoding
-        byte[] delta = new byte[n];
-        delta[0] = data[0];
+        // Reorder: even bytes to the first half, odd bytes to the second.
+        int first = 0, second = (n + 1) / 2;
+        for (int i = 0; i < n; i++)
+        {
+            if ((i & 1) == 0)
+                result[first++] = data[i];
+            else
+                result[second++] = data[i];
+        }
+
+        // Predictor: each byte the difference from the original byte before it, offset by 128.
+        int previous = result[0];
         for (int i = 1; i < n; i++)
-            delta[i] = (byte)(data[i] - data[i - 1]);
-
-        // Step 2: Interleave — separate into two halves
-        int half = (n + 1) / 2;
-        int s = 0;
-        for (int i = 0; i < n; i += 2)
-            result[s++] = delta[i];
-        for (int i = 1; i < n; i += 2)
-            result[s++] = delta[i];
+        {
+            int current = result[i];
+            result[i] = (byte)(current - previous + 128 + 256);
+            previous = current;
+        }
 
         return result;
     }
 
     /// <summary>
-    /// Reverses the EXR byte predictor: de-interleave + un-delta.
+    /// Undoes <see cref="ApplyPredictor"/>: the running sum (less 128 a step) restores the reordered bytes, which are then
+    /// interleaved back, the first half to even positions and the second to odd.
     /// </summary>
     private static byte[] ReversePredictor(byte[] data, int length)
     {
-        // Step 1: De-interleave
-        int half = (length + 1) / 2;
-        byte[] deinterleaved = new byte[length];
-        int s = 0;
-        for (int i = 0; i < length; i += 2)
-            deinterleaved[i] = data[s++];
-        for (int i = 1; i < length; i += 2)
-            deinterleaved[i] = data[s++];
+        byte[] reordered = new byte[length];
+        if (length == 0)
+            return reordered;
 
-        // Step 2: Un-delta
-        byte[] result = new byte[length];
-        result[0] = deinterleaved[0];
+        reordered[0] = data[0];
         for (int i = 1; i < length; i++)
-            result[i] = (byte)(deinterleaved[i] + result[i - 1]);
+            reordered[i] = (byte)(reordered[i - 1] + data[i] - 128);
+
+        byte[] result = new byte[length];
+        int first = 0, second = (length + 1) / 2;
+        for (int i = 0; i < length; i++)
+            result[i] = (i & 1) == 0 ? reordered[first++] : reordered[second++];
 
         return result;
     }
 
+    // OpenEXR's ZIP and ZIPS blocks are zlib streams (a two-byte header and an Adler-32 checksum around the deflate
+    // data), as zlib's compress() writes them; raw deflate isn't read by other tools.
     private static byte[] CompressZip(byte[] data)
     {
         using var ms = new MemoryStream();
-        using (var ds = new DeflateStream(ms, CompressionLevel.Optimal, leaveOpen: true))
+        using (var zs = new ZLibStream(ms, CompressionLevel.Optimal, leaveOpen: true))
         {
-            ds.Write(data);
+            zs.Write(data);
         }
         return ms.ToArray();
     }
@@ -531,7 +564,7 @@ public static class ExrCoder
     private static byte[] DecompressZip(ReadOnlySpan<byte> compressed, int expectedSize)
     {
         using var input = new MemoryStream(compressed.ToArray());
-        using var ds = new DeflateStream(input, CompressionMode.Decompress);
+        using var ds = new ZLibStream(input, CompressionMode.Decompress);
         byte[] predicted = new byte[expectedSize];
         int totalRead = 0;
         while (totalRead < expectedSize)
@@ -543,40 +576,36 @@ public static class ExrCoder
         return ReversePredictor(predicted, totalRead);
     }
 
+    /// <summary>
+    /// OpenEXR's run-length coding (ImfRle's rleCompress): a run of 3 to 128 equal bytes is its length less one, then
+    /// the byte; anything else goes as up to 127 literal bytes after minus their count.
+    /// </summary>
     private static byte[] CompressRle(byte[] data)
     {
+        const int minRun = 3, maxRun = 127;
         using var ms = new MemoryStream();
-        int i = 0;
-        while (i < data.Length)
+        int runStart = 0, runEnd = 1, end = data.Length;
+        while (runStart < end)
         {
-            // Count run
-            int runStart = i;
-            byte val = data[i];
-            while (i < data.Length && data[i] == val && (i - runStart) < 127)
-                i++;
-            int runLen = i - runStart;
-
-            if (runLen >= 3)
+            while (runEnd < end && data[runStart] == data[runEnd] && runEnd - runStart - 1 < maxRun)
+                runEnd++;
+            if (runEnd - runStart >= minRun)
             {
-                // Run of identical bytes
-                ms.WriteByte((byte)(runLen - 1));
-                ms.WriteByte(val);
+                ms.WriteByte((byte)(runEnd - runStart - 1));
+                ms.WriteByte(data[runStart]);
+                runStart = runEnd;
             }
             else
             {
-                // Non-run (literal bytes)
-                int literalStart = runStart;
-                i = runStart;
-                while (i < data.Length && (i - literalStart) < 127)
-                {
-                    if (i + 2 < data.Length && data[i] == data[i + 1] && data[i] == data[i + 2])
-                        break; // Upcoming run
-                    i++;
-                }
-                int literalLen = i - literalStart;
-                ms.WriteByte((byte)(-(literalLen - 1) & 0xFF));
-                ms.Write(data, literalStart, literalLen);
+                while (runEnd < end
+                    && (runEnd + 1 >= end || data[runEnd] != data[runEnd + 1] || runEnd + 2 >= end || data[runEnd + 1] != data[runEnd + 2])
+                    && runEnd - runStart < maxRun)
+                    runEnd++;
+                ms.WriteByte((byte)(runStart - runEnd));
+                ms.Write(data, runStart, runEnd - runStart);
+                runStart = runEnd;
             }
+            runEnd++;
         }
         return ms.ToArray();
     }
@@ -599,8 +628,8 @@ public static class ExrCoder
             }
             else
             {
-                // Literal of (-count + 1) bytes
-                int literalLen = -count + 1;
+                // Literal of -count bytes
+                int literalLen = -count;
                 for (int j = 0; j < literalLen && src < compressed.Length && dst < expectedSize; j++)
                     predicted[dst++] = compressed[src++];
             }
