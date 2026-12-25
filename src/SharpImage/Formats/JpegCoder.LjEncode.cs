@@ -23,8 +23,18 @@ public static partial class JpegCoder
     /// <summary>Writes <paramref name="image"/> as libjpeg-turbo's cjpeg would with the given switches.</summary>
     public static void Write(ImageFrame image, Stream stream, JpegEncodeOptions options)
     {
-        byte[] data = new LjEncoder(image, options).Run();
-        stream.Write(data);
+        List<short[]> shorts = [];
+        List<int[]> ints = [];
+        try
+        {
+            byte[] data = new LjEncoder(image, options, shorts, ints).Run();
+            stream.Write(data);
+        }
+        finally
+        {
+            foreach (var used in shorts) LargeBufferPool<short>.Shared.Return(used);
+            foreach (var used in ints) LargeBufferPool<int>.Shared.Return(used);
+        }
     }
 
     private sealed class LeComp
@@ -42,6 +52,8 @@ public static partial class JpegCoder
     private sealed class LeBits
     {
         public readonly MemoryStream Out;
+        private readonly byte[] ahead = new byte[4096];
+        private int count;
         private ulong acc;
         private int n;
         public LeBits(MemoryStream o) => Out = o;
@@ -50,20 +62,29 @@ public static partial class JpegCoder
         {
             acc = (acc << size) | code;
             n += size;
+            if (n < 8) return;
+            if (count > ahead.Length - 16) Send();
             while (n >= 8)
             {
                 n -= 8;
                 byte b = (byte)(acc >> n);
-                Out.WriteByte(b);
-                if (b == 0xFF) Out.WriteByte(0);
+                ahead[count++] = b;
+                if (b == 0xFF) ahead[count++] = 0;
             }
             acc &= (1UL << n) - 1;
         }
 
-        /// <summary>jchuff.c flush_bits: pad the last byte with ones.</summary>
+        /// <summary>jchuff.c flush_bits: pad the last byte with ones. All of it is in the stream afterwards.</summary>
         public void Flush()
         {
             if (n > 0) Put((1u << (8 - n)) - 1, 8 - n);
+            Send();
+        }
+
+        private void Send()
+        {
+            Out.Write(ahead, 0, count);
+            count = 0;
         }
     }
 
@@ -190,6 +211,9 @@ public static partial class JpegCoder
     {
         private readonly JpegEncodeOptions o;
         private readonly ImageFrame img;
+        // Buffers of the pool, for Write to give back.
+        private readonly List<short[]> shorts;
+        private readonly List<int[]> ints;
         private readonly int W, H, prec, maxSample;
         private readonly int inKind;                // 0 grey, 1 RGB, 2 CMYK
         private readonly JpegColorSpace cs;
@@ -202,8 +226,10 @@ public static partial class JpegCoder
         private readonly MemoryStream outp = new();
         private int restartInterval, lastRestartInterval;
 
-        public LjEncoder(ImageFrame image, JpegEncodeOptions opt)
+        public LjEncoder(ImageFrame image, JpegEncodeOptions opt, List<short[]> shorts, List<int[]> ints)
         {
+            this.shorts = shorts;
+            this.ints = ints;
             o = opt;
             img = image;
             W = (int)image.Columns;
@@ -561,7 +587,7 @@ public static partial class JpegCoder
         {
             int n = comps.Length, ch = img.NumberOfChannels;
             var planes = new int[n][];
-            for (int ci = 0; ci < n; ci++) planes[ci] = new int[W * H];
+            for (int ci = 0; ci < n; ci++) planes[ci] = Rent(ints, checked(W * H));
             // 16-bit frame samples to the coded precision, as cjpeg's PPM reader rescales a maxval-65535 file.
             long mx = maxSample;
             int S(ushort v) => (int)((v * mx + 32767) / 65535);
@@ -573,10 +599,16 @@ public static partial class JpegCoder
             int ry = Fix(0.29900), gy = Fix(0.58700), by = Fix(0.11400), rcb = Fix(0.16874), gcb = Fix(0.33126),
                 bcb = Fix(0.5), gcr = Fix(0.41869), bcr = Fix(0.08131);
 
+            bool usual = inKind == 1 && prec == 8 && cs == JpegColorSpace.YCbCr;
             for (int y = 0; y < H; y++)
             {
                 var row = img.GetPixelRow(y);
                 int o0 = y * W;
+                if (usual)
+                {
+                    LeRgbToYcc(row, ch, planes[0].AsSpan(o0, W), planes[1].AsSpan(o0, W), planes[2].AsSpan(o0, W));
+                    continue;
+                }
                 for (int x = 0; x < W; x++)
                 {
                     int p = x * ch;
@@ -634,7 +666,7 @@ public static partial class JpegCoder
             if (maxH % c.H != 0 || maxV % c.V != 0) throw new NotSupportedException("Fractional sampling not implemented yet");
             c.PlaneW = c.WidthInBlocks * du;
             c.PlaneH = totalImcuRows * c.V * du;
-            var dst = c.Plane = new int[c.PlaneW * c.PlaneH];
+            var dst = c.Plane = Rent(ints, checked(c.PlaneW * c.PlaneH));
             int outCols = c.PlaneW;
             int inCols = outCols * hexp;
             bool full = hexp == 1 && vexp == 1, h2v1 = hexp == 2 && vexp == 1, h2v2 = hexp == 2 && vexp == 2;
@@ -773,7 +805,9 @@ public static partial class JpegCoder
         {
             c.BlocksW = DivUp(c.WidthInBlocks, c.H) * c.H;
             c.BlocksH = totalImcuRows * c.V;
-            var coef = c.Coef = new short[c.BlocksW * c.BlocksH * 64];
+            int length = checked(c.BlocksW * c.BlocksH * 64);
+            var coef = c.Coef = Rent(shorts, length);
+            Array.Clear(coef, 0, length);
             var q = qt[c.Tq] ?? throw new InvalidOperationException($"Quantization table 0x{c.Tq:x2} was not defined");
             var method = o.Dct;
 
@@ -804,6 +838,7 @@ public static partial class JpegCoder
 
             Span<int> ws = stackalloc int[64];
             Span<float> fws = stackalloc float[64];
+            bool vector = prec == 8 && method == JpegDctMethod.IntegerSlow && !shift.AsSpan().ContainsAnyExceptInRange(0, 31);
             int center = 1 << (prec - 1);
             int pw = c.PlaneW;
             int wib = c.WidthInBlocks;
@@ -837,6 +872,7 @@ public static partial class JpegCoder
                             }
                             continue;
                         }
+                        if (vector && LeForwardIslow(c.Plane.AsSpan((sy * pw) + sx), pw, center, recip, corr, shift, blk)) continue;
                         for (int r = 0; r < 8; r++)
                             for (int k = 0; k < 8; k++) ws[r * 8 + k] = c.Plane[(sy + r) * pw + sx + k] - center;
                         if (method == JpegDctMethod.IntegerSlow) FdctIslow(ws, prec == 8 ? 2 : 1);
@@ -1121,23 +1157,22 @@ public static partial class JpegCoder
                     var blk = c.Coef.AsSpan(b * 64, 64);
                     int temp = blk[0] - lastDc[ci];
                     if (temp < 0) temp = -temp;
-                    int nbits = 0;
-                    while (temp != 0) { nbits++; temp >>= 1; }
+                    int nbits = 32 - System.Numerics.BitOperations.LeadingZeroCount((uint)temp);
                     if (nbits > maxCoefBits + 1) throw new InvalidOperationException("DCT coefficient out of range");
                     dcCount[c.Td][nbits]++;
+                    var ac = acCount[c.Ta];
                     int r = 0;
                     for (int k = 1; k < 64; k++)
                     {
                         if ((temp = blk[JpegTables.NaturalOrder[k]]) == 0) { r++; continue; }
-                        while (r > 15) { acCount[c.Ta][0xF0]++; r -= 16; }
+                        while (r > 15) { ac[0xF0]++; r -= 16; }
                         if (temp < 0) temp = -temp;
-                        nbits = 1;
-                        while ((temp >>= 1) != 0) nbits++;
+                        nbits = 32 - System.Numerics.BitOperations.LeadingZeroCount((uint)temp);
                         if (nbits > maxCoefBits) throw new InvalidOperationException("DCT coefficient out of range");
-                        acCount[c.Ta][(r << 4) + nbits]++;
+                        ac[(r << 4) + nbits]++;
                         r = 0;
                     }
-                    if (r > 0) acCount[c.Ta][0]++;
+                    if (r > 0) ac[0]++;
                     lastDc[ci] = blk[0];
                 }
             }

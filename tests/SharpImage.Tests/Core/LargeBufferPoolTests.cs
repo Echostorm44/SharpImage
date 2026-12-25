@@ -36,6 +36,38 @@ public class LargeBufferPoolTests
     }
 
     [Test]
+    public async Task LargerOnesMakeRoom_SmallerOnesDoNot()
+    {
+        LargeBufferPool<byte> pool = new(1024 * 1024);
+        byte[] whole = pool.Rent(1024 * 1024);
+        byte[] part = pool.Rent(256 * 1024);
+        pool.Return(whole);
+        pool.Return(part);
+        await Assert.That(pool.BytesKept).IsEqualTo(256 * 1024);
+        await Assert.That(ReferenceEquals(pool.Rent(256 * 1024), part)).IsTrue();
+        pool.Return(part);
+        pool.Return(whole);
+        await Assert.That(pool.BytesKept).IsEqualTo(256 * 1024);
+    }
+
+    [Test]
+    [Arguments(65_000)]
+    [Arguments(65_537)]
+    [Arguments(131_071)]
+    [Arguments(131_072)]
+    public async Task WhatIsGivenBack_IsWhatTheNextOneGets(int length)
+    {
+        LargeBufferPool<byte> pool = new(LargeBufferPool<byte>.MostKept);
+        for (int time = 0; time < 5; time++)
+        {
+            pool.Return(pool.Rent(length));
+        }
+        await Assert.That(pool.BytesKept).IsLessThanOrEqualTo(131_072);
+        pool.Rent(length);
+        await Assert.That(pool.BytesKept).IsEqualTo(0);
+    }
+
+    [Test]
     public async Task SmallBuffersAreNotKeptHere()
     {
         LargeBufferPool<byte> pool = new(LargeBufferPool<byte>.MostKept);

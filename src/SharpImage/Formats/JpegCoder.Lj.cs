@@ -1,3 +1,4 @@
+using System.Runtime.Intrinsics;
 using SharpImage.Compression;
 using SharpImage.Core;
 using SharpImage.Image;
@@ -406,11 +407,26 @@ public static partial class JpegCoder
     {
         bool wasStrict = t_ljStrict;
         t_ljStrict = opts.Strict;
-        try { return DecodeLjCore(d, opts); }
-        finally { t_ljStrict = wasStrict; }
+        List<short[]> shorts = [];
+        List<int[]> ints = [];
+        try { return DecodeLjCore(d, opts, shorts, ints); }
+        finally
+        {
+            t_ljStrict = wasStrict;
+            foreach (var used in shorts) LargeBufferPool<short>.Shared.Return(used);
+            foreach (var used in ints) LargeBufferPool<int>.Shared.Return(used);
+        }
     }
 
-    private static ImageFrame DecodeLjCore(byte[] d, JpegDecodeOptions opts)
+    // A buffer to be given back when the picture is decoded; what is in it is anything.
+    private static T[] Rent<T>(List<T[]> rented, int length)
+    {
+        var buffer = LargeBufferPool<T>.Shared.Rent(length);
+        rented.Add(buffer);
+        return buffer;
+    }
+
+    private static ImageFrame DecodeLjCore(byte[] d, JpegDecodeOptions opts, List<short[]> shorts, List<int[]> ints)
     {
         long maxPixels = opts.MaxPixels;
         int realLength = d.Length;
@@ -521,7 +537,12 @@ public static partial class JpegCoder
                         c.AllocW = (c.WidthInBlocks + c.H - 1) / c.H * c.H;
                         c.AllocH = (c.HeightInBlocks + c.V - 1) / c.V * c.V;
                         if (lossless) { c.Diff = new int[c.AllocW * c.AllocH]; c.Samples = new int[c.WidthInBlocks * c.HeightInBlocks]; }
-                        else c.Coef = new short[c.AllocW * c.AllocH * 64];
+                        else
+                        {
+                            long length = (long)c.AllocW * c.AllocH * 64;
+                            c.Coef = Rent(shorts, checked((int)length));
+                            Array.Clear(c.Coef, 0, (int)length);
+                        }
                     }
                     break;
                 }
@@ -836,7 +857,7 @@ public static partial class JpegCoder
                 else if (method == JpegDctMethod.Float) qf[i] = (float)((double)t[i] * aanFactors[i >> 3] * aanFactors[i & 7]);
                 else qi[i] = t[i];
             }
-            var plane = new int[dw * dh];
+            var plane = Rent(ints, checked(dw * dh));
             Span<int> blk = stackalloc int[256];
             var smoothRow = smooth ? new short[c.WidthInBlocks * 64] : null;
             for (int by = 0; by < c.HeightInBlocks; by++)
@@ -860,7 +881,7 @@ public static partial class JpegCoder
                         case 8:
                             if (method == JpegDctMethod.IntegerFast) LjIdctIfast(src, qi, blk, s, rlPost!, mask, p1, center);
                             else if (method == JpegDctMethod.Float) LjIdctFloat(src, qf, blk, s, rlSimple!, mask, p1, center);
-                            else LjIdctIslow(src, qi, blk, s, rlPost!, mask, p1, center);
+                            else if (!LjIdctIslowVector(src, qi, blk, rlPost!, mask, p1, center)) LjIdctIslow(src, qi, blk, s, rlPost!, mask, p1, center);
                             break;
                         case 9: LjIdct9x9(src, qi, blk, s, rlPost!, mask, p1, center); break;
                         case 10: LjIdct10x10(src, qi, blk, s, rlPost!, mask, p1, center); break;
@@ -871,9 +892,16 @@ public static partial class JpegCoder
                         case 15: LjIdct15x15(src, qi, blk, s, rlPost!, mask, p1, center); break;
                         default: LjIdct16x16(src, qi, blk, s, rlPost!, mask, p1, center); break;
                     }
-                    for (int y = 0; y < s && by * s + y < dh; y++)
-                        for (int x = Math.Max(0, sx - bx * s); x < s && bx * s + x < sx + dw; x++)
-                            plane[(by * s + y) * dw + bx * s + x - sx] = blk[y * s + x];
+                    int left = Math.Max(0, sx - bx * s), rows = Math.Min(s, dh - by * s), columns = Math.Min(s, sx + dw - bx * s) - left;
+                    int into = by * s * dw + bx * s + left - sx;
+                    if (s == 8 && columns == 8)
+                    {
+                        for (int y = 0; y < rows; y++, into += dw) Vector256.Create(blk.Slice(y * 8, 8)).CopyTo(plane.AsSpan(into, 8));
+                    }
+                    else
+                    {
+                        for (int y = 0; y < rows; y++, into += dw) blk.Slice(y * s + left, columns).CopyTo(plane.AsSpan(into, columns));
+                    }
                 }
             }
             planes[ci] = plane;
@@ -888,7 +916,7 @@ public static partial class JpegCoder
             if (!needed[ci]) continue;
             var c = comps[ci];
             int s = lossless ? 1 : ssize[ci], m = lossless ? 1 : minS;
-            full[ci] = LjUpsample(planes[ci], dws[ci], dhs[ci], c.H * s / m, c.V * s / m, maxH, maxV, outW, outH, doFancy, fancyWidthOk[ci])
+            full[ci] = LjUpsample(planes[ci], dws[ci], dhs[ci], c.H * s / m, c.V * s / m, maxH, maxV, outW, outH, doFancy, fancyWidthOk[ci], ints)
                 ?? throw new NotSupportedException("Fractional sampling not implemented yet");
         }
 
@@ -910,6 +938,21 @@ public static partial class JpegCoder
         if (twoPass && (opts.Crop != null || opts.SkipRows != null)) throw new NotSupportedException("Not implemented yet");
         int[]? crR = null, cbB = null, crG = null, cbG = null;
         if (space is 1 or 4 && !greyOut) LjYccTables(max, out crR, out cbB, out crG, out cbG);
+        if (max == 255 && !rgb565 && !quantize && !lossless && (space is 1 || (space is 0 or 2 && !greyOut)))
+        {
+            // What nearly every file is needs no rows of samples in between.
+            var plain = new ImageFrame();
+            plain.Initialize(outW, outRows.Count, ColorspaceType.SRGB, false);
+            if (opts.Crop is { } part) plain.Page = new FrameOffset(cropX, part.Y);
+            bool one = nc == 1;
+            for (int oy = 0; oy < outRows.Count; oy++)
+            {
+                int o = outRows[oy] * outW;
+                LjRowToFrame(full[0].AsSpan(o, outW), one ? default : full[1].AsSpan(o, outW), one ? default : full[2].AsSpan(o, outW),
+                    plain.GetPixelRowForWrite(oy), plain.NumberOfChannels, crR, cbB, crG, cbG);
+            }
+            return plain;
+        }
         const int scaleBits = 16;
         static int Fix(double x) => (int)(x * (1 << scaleBits) + 0.5);
         int gr = Fix(0.29900), gg = Fix(0.58700), gb = Fix(0.11400);
@@ -1365,9 +1408,31 @@ public static partial class JpegCoder
     // The MCUs of a scan, each as its blocks (component, block index) in decoding order.
     private static IEnumerable<(LjComp C, int Blk)[]> LjMcus(LjComp[] sc, int width, int height, int maxH, int maxV)
     {
-        var arr = LjBlocks(sc, width, height, maxH, maxV, static () => { }).ToArray();
-        int per = sc.Length == 1 ? 1 : sc.Sum(c => c.H * c.V);
-        for (int i = 0; i < arr.Length; i += per) yield return arr[i..(i + per)];
+        // One array for all of them: it is read before the next is asked for.
+        if (sc.Length == 1)
+        {
+            var c = sc[0];
+            var one = new (LjComp C, int Blk)[1];
+            for (int y = 0; y < c.HeightInBlocks; y++)
+                for (int x = 0; x < c.WidthInBlocks; x++)
+                {
+                    one[0] = (c, y * c.AllocW + x);
+                    yield return one;
+                }
+            yield break;
+        }
+        var mcu = new (LjComp C, int Blk)[sc.Sum(c => c.H * c.V)];
+        int mcusX = (width + 8 * maxH - 1) / (8 * maxH), mcusY = (height + 8 * maxV - 1) / (8 * maxV);
+        for (int my = 0; my < mcusY; my++)
+            for (int mx = 0; mx < mcusX; mx++)
+            {
+                int i = 0;
+                foreach (var c in sc)
+                    for (int v = 0; v < c.V; v++)
+                        for (int h = 0; h < c.H; h++)
+                            mcu[i++] = (c, (my * c.V + v) * c.AllocW + mx * c.H + h);
+                yield return mcu;
+            }
     }
 
     private static void DecodeHuffScan(LjBits b, LjComp[] sc, LjHuff?[] dcH, LjHuff?[] acH, int width, int height,
@@ -1789,18 +1854,18 @@ public static partial class JpegCoder
     // IDCT scaling, hOut / vOut the maximum sampling factors: equal = full size, 2:1 = h2v1 / h1v2 / h2v2 (triangle
     // filters when fancy, else replication), other integral ratios replicate. Null for fractional ratios.
     private static int[]? LjUpsample(int[] src, int sw, int sh, int hIn, int vIn, int hOut, int vOut, int w, int h, bool fancy,
-        bool fancyWidthOk)
+        bool fancyWidthOk, List<int[]> ints)
     {
         if (hIn == hOut && vIn == vOut)
         {
             if (sw == w && sh == h) return src;
-            var crop = new int[w * h];
+            var crop = Rent(ints, checked(w * h));
             for (int y = 0; y < h; y++) Array.Copy(src, y * sw, crop, y * w, w);
             return crop;
         }
         if (hOut % hIn != 0 || vOut % vIn != 0) return null;
         int rx = hOut / hIn, ry = vOut / vIn;
-        var dst = new int[w * h];
+        var dst = Rent(ints, checked(w * h));
         if (fancy && rx == 2 && ry == 1 && fancyWidthOk)
         {
             var line = new int[sw * 2];
@@ -1809,12 +1874,7 @@ public static partial class JpegCoder
                 int o = y * sw, v = src[o];
                 line[0] = v;
                 line[1] = (v * 3 + src[o + 1] + 2) >> 2;
-                for (int x = 1; x < sw - 1; x++)
-                {
-                    v = src[o + x] * 3;
-                    line[2 * x] = (v + src[o + x - 1] + 1) >> 2;
-                    line[2 * x + 1] = (v + src[o + x + 1] + 2) >> 2;
-                }
+                LjWiden(src.AsSpan(o, sw), line, 1, 2, 2);
                 v = src[o + sw - 1];
                 line[2 * sw - 2] = (v * 3 + src[o + sw - 2] + 1) >> 2;
                 line[2 * sw - 1] = v;
@@ -1827,32 +1887,23 @@ public static partial class JpegCoder
             for (int y = 0; y < h; y++)
             {
                 int r0 = y >> 1, r1 = Math.Clamp((y & 1) == 0 ? r0 - 1 : r0 + 1, 0, sh - 1), bias = (y & 1) == 0 ? 1 : 2;
-                for (int x = 0; x < w; x++) dst[y * w + x] = (src[r0 * sw + x] * 3 + src[r1 * sw + x] + bias) >> 2;
+                LjBlend(src.AsSpan(r0 * sw, w), src.AsSpan(r1 * sw, w), dst.AsSpan(y * w, w), bias, 2);
             }
             return dst;
         }
         if (fancy && rx == 2 && ry == 2 && fancyWidthOk)
         {
             var line = new int[sw * 2];
+            var sums = new int[sw];
             for (int y = 0; y < h; y++)
             {
                 int r0 = y >> 1, r1 = Math.Clamp((y & 1) == 0 ? r0 - 1 : r0 + 1, 0, sh - 1);
-                int o0 = r0 * sw, o1 = r1 * sw;
-                int thisSum = src[o0] * 3 + src[o1], nextSum = src[o0 + 1] * 3 + src[o1 + 1];
-                line[0] = (thisSum * 4 + 8) >> 4;
-                line[1] = (thisSum * 3 + nextSum + 7) >> 4;
-                int lastSum = thisSum;
-                thisSum = nextSum;
-                for (int x = 1; x < sw - 1; x++)
-                {
-                    nextSum = src[o0 + x + 1] * 3 + src[o1 + x + 1];
-                    line[2 * x] = (thisSum * 3 + lastSum + 8) >> 4;
-                    line[2 * x + 1] = (thisSum * 3 + nextSum + 7) >> 4;
-                    lastSum = thisSum;
-                    thisSum = nextSum;
-                }
-                line[2 * sw - 2] = (thisSum * 3 + lastSum + 8) >> 4;
-                line[2 * sw - 1] = (thisSum * 4 + 7) >> 4;
+                LjBlend(src.AsSpan(r0 * sw, sw), src.AsSpan(r1 * sw, sw), sums, 0, 0);
+                line[0] = (sums[0] * 4 + 8) >> 4;
+                line[1] = (sums[0] * 3 + sums[1] + 7) >> 4;
+                LjWiden(sums, line, 8, 7, 4);
+                line[2 * sw - 2] = (sums[sw - 1] * 3 + sums[sw - 2] + 8) >> 4;
+                line[2 * sw - 1] = (sums[sw - 1] * 4 + 7) >> 4;
                 Array.Copy(line, 0, dst, y * w, w);
             }
             return dst;

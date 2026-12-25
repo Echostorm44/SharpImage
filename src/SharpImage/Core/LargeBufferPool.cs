@@ -51,7 +51,8 @@ internal sealed class LargeBufferPool<T> : ArrayPool<T>
 
     public override T[] Rent(int minimumLength)
     {
-        if (!IsLarge(minimumLength) || minimumLength > 1 << 30)
+        // Judged by what is handed out, as Return does: else one from the shared pool would come to stay here.
+        if (minimumLength is < 2 or > 1 << 30 || !IsLarge((int)BitOperations.RoundUpToPowerOf2((uint)minimumLength)))
         {
             return ArrayPool<T>.Shared.Rent(minimumLength);
         }
@@ -84,11 +85,20 @@ internal sealed class LargeBufferPool<T> : ArrayPool<T>
         long bytes = BytesOf(array.Length);
         lock (gate)
         {
+            int size = BitOperations.Log2((uint)array.Length);
+            // One huge picture must not leave the ordinary ones without: the largest go first.
+            for (int larger = kept.Length - 1; larger > size && bytesKept + bytes > mostKept; larger--)
+            {
+                while (bytesKept + bytes > mostKept && kept[larger] is { Count: > 0 } ofThatSize)
+                {
+                    bytesKept -= BytesOf(ofThatSize.Pop().Length);
+                }
+            }
             if (bytesKept + bytes > mostKept)
             {
                 return;
             }
-            (kept[BitOperations.Log2((uint)array.Length)] ??= new Stack<T[]>()).Push(array);
+            (kept[size] ??= new Stack<T[]>()).Push(array);
             bytesKept += bytes;
             lastUse = Environment.TickCount64;
             if (!isTimerSet)
