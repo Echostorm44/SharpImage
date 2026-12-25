@@ -117,7 +117,7 @@ public static partial class HeifCoder
             _ => Av1.PixelFormat.Yuv420P,
         };
         int cw = (w + ssX) >> ssX, ch = (h + ssY) >> ssY;
-        var buf = ArrayPool<byte>.Shared.Rent(w * h + 2 * cw * ch);   // returned by the frame's Dispose
+        var buf = LargeBufferPool<byte>.Shared.Rent(w * h + 2 * cw * ch);   // returned by the frame's Dispose
         raw.Planes[0].CopyTo(buf, 0);
         if (mono) buf.AsSpan(w * h).Fill(128);
         else

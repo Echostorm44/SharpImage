@@ -71,14 +71,14 @@ public static class TgaCoder
         // Skip image ID
         if (idLength > 0)
         {
-            byte[] skip = ArrayPool<byte>.Shared.Rent(idLength);
+            byte[] skip = LargeBufferPool<byte>.Shared.Rent(idLength);
             try
             {
                 stream.ReadExactly(skip.AsSpan(0, idLength));
             }
             finally
             {
-                ArrayPool<byte>.Shared.Return(skip);
+                LargeBufferPool<byte>.Shared.Return(skip);
             }
         }
 
@@ -144,7 +144,7 @@ public static class TgaCoder
 
         int bytesPerPixel = bitsPerPixel / 8;
         int rowBytes = (int)image.Columns * bytesPerPixel;
-        byte[] rowBuffer = ArrayPool<byte>.Shared.Rent(rowBytes);
+        byte[] rowBuffer = LargeBufferPool<byte>.Shared.Rent(rowBytes);
 
         try
         {
@@ -196,7 +196,7 @@ public static class TgaCoder
         }
         finally
         {
-            ArrayPool<byte>.Shared.Return(rowBuffer);
+            LargeBufferPool<byte>.Shared.Return(rowBuffer);
         }
 
         // Write TGA 2.0 footer
@@ -221,7 +221,7 @@ public static class TgaCoder
         int height = (int)frame.Rows;
         int bytesPerPixel = (bitsPerPixel + 7) / 8;
         int rowBytes = width * bytesPerPixel;
-        byte[] rowBuffer = ArrayPool<byte>.Shared.Rent(rowBytes);
+        byte[] rowBuffer = LargeBufferPool<byte>.Shared.Rent(rowBytes);
 
         try
         {
@@ -236,7 +236,7 @@ public static class TgaCoder
         }
         finally
         {
-            ArrayPool<byte>.Shared.Return(rowBuffer);
+            LargeBufferPool<byte>.Shared.Return(rowBuffer);
         }
     }
 
@@ -383,7 +383,7 @@ public static class TgaCoder
     {
         int bytesPerEntry = (entryBits + 7) / 8;
         int totalBytes = count * bytesPerEntry;
-        byte[] buffer = ArrayPool<byte>.Shared.Rent(totalBytes);
+        byte[] buffer = LargeBufferPool<byte>.Shared.Rent(totalBytes);
 
         try
         {
@@ -420,7 +420,7 @@ public static class TgaCoder
         }
         finally
         {
-            ArrayPool<byte>.Shared.Return(buffer);
+            LargeBufferPool<byte>.Shared.Return(buffer);
         }
     }
 

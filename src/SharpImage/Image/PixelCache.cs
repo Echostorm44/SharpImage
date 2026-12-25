@@ -1,3 +1,4 @@
+using SharpImage.Core;
 using System.Buffers;
 using System.Runtime.CompilerServices;
 
@@ -5,7 +6,7 @@ namespace SharpImage.Image;
 
 /// <summary>
 /// Memory-backed pixel cache. Stores pixel data as a flat ushort array organized by scanline. Each scanline contains
-/// (Columns * NumberOfChannels) quantum values. Mid-sized buffers come from ArrayPool to minimize GC pressure;
+/// (Columns * NumberOfChannels) quantum values. Mid-sized buffers come from a pool to minimize GC pressure;
 /// very large ones are allocated exactly (see <see cref="MaxPooledQuantums"/>).
 /// </summary>
 public class PixelCache : IDisposable
@@ -59,10 +60,10 @@ public class PixelCache : IDisposable
 
         long totalQuantums = strideInQuantums * rows;
 
-        // Use ArrayPool for buffers over 1KB (512 ushorts), up to MaxPooledQuantums
+        // Pool buffers over 1KB (512 ushorts), up to MaxPooledQuantums
         if (totalQuantums > 512 && totalQuantums <= MaxPooledQuantums)
         {
-            pixelData = ArrayPool<ushort>.Shared.Rent((int)totalQuantums);
+            pixelData = LargeBufferPool<ushort>.Shared.Rent((int)totalQuantums);
             isPooled = true;
             // Clear only the portion we'll use
             pixelData.AsSpan(0, (int)totalQuantums).Clear();
@@ -159,7 +160,7 @@ public class PixelCache : IDisposable
         {
             if (pixelData is not null && isPooled)
             {
-                ArrayPool<ushort>.Shared.Return(pixelData);
+                LargeBufferPool<ushort>.Shared.Return(pixelData);
             }
 
             pixelData = null;

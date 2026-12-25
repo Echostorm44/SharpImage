@@ -59,7 +59,7 @@ public static class SelectionOps
 
         // Extract RGB pixels as doubles
         int pixelsLen = height * width * 3;
-        var pixels = ArrayPool<double>.Shared.Rent(pixelsLen);
+        var pixels = LargeBufferPool<double>.Shared.Rent(pixelsLen);
         try
         {
             for (int y = 0; y < height; y++)
@@ -117,7 +117,7 @@ public static class SelectionOps
         }
         finally
         {
-            ArrayPool<double>.Shared.Return(pixels);
+            LargeBufferPool<double>.Shared.Return(pixels);
         }
     }
 
@@ -137,9 +137,9 @@ public static class SelectionOps
 
         // Parse trimap: 0=definite BG, 1=definite FG, -1=unknown
         int alphaLen = height * width;
-        var trimapState = ArrayPool<int>.Shared.Rent(alphaLen);
-        var pixelColors = ArrayPool<double>.Shared.Rent(alphaLen * 3);
-        var alpha = ArrayPool<double>.Shared.Rent(alphaLen);
+        var trimapState = LargeBufferPool<int>.Shared.Rent(alphaLen);
+        var pixelColors = LargeBufferPool<double>.Shared.Rent(alphaLen * 3);
+        var alpha = LargeBufferPool<double>.Shared.Rent(alphaLen);
         try
         {
             var unknownPixels = new List<int>(); // flat indices of unknown pixels
@@ -233,9 +233,9 @@ public static class SelectionOps
         }
         finally
         {
-            ArrayPool<int>.Shared.Return(trimapState);
-            ArrayPool<double>.Shared.Return(pixelColors);
-            ArrayPool<double>.Shared.Return(alpha);
+            LargeBufferPool<int>.Shared.Return(trimapState);
+            LargeBufferPool<double>.Shared.Return(pixelColors);
+            LargeBufferPool<double>.Shared.Return(alpha);
         }
     }
 
@@ -244,7 +244,7 @@ public static class SelectionOps
         double pr, double pg, double pb, int k, int width, int px, int py, double sigmaSq)
     {
         // Partial sort for k nearest by combined color + spatial distance
-        var distances = ArrayPool<double>.Shared.Rent(knownIndices.Count);
+        var distances = LargeBufferPool<double>.Shared.Rent(knownIndices.Count);
         try
         {
             for (int i = 0; i < knownIndices.Count; i++)
@@ -282,7 +282,7 @@ public static class SelectionOps
         }
         finally
         {
-            ArrayPool<double>.Shared.Return(distances);
+            LargeBufferPool<double>.Shared.Return(distances);
         }
     }
 
@@ -415,7 +415,7 @@ public static class SelectionOps
         int kernelRadius = kernel.Length / 2;
 
         // Horizontal pass
-        var tempBuffer = ArrayPool<float>.Shared.Rent(width * height);
+        var tempBuffer = LargeBufferPool<float>.Shared.Rent(width * height);
         try
         {
             Parallel.For(0, height, y =>
@@ -457,7 +457,7 @@ public static class SelectionOps
         }
         finally
         {
-            ArrayPool<float>.Shared.Return(tempBuffer);
+            LargeBufferPool<float>.Shared.Return(tempBuffer);
         }
     }
 

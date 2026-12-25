@@ -73,7 +73,7 @@ public static partial class HeifCoder
         };
         ushort[] u = mono ? new ushort[cw * ch] : yuv.U!, v = mono ? new ushort[cw * ch] : yuv.V!;
         if (mono) { Array.Fill(u, (ushort)(1 << (depth - 1))); Array.Fill(v, (ushort)(1 << (depth - 1))); }
-        byte[] buf = ArrayPool<byte>.Shared.Rent(w * h + 2 * cw * ch);
+        byte[] buf = LargeBufferPool<byte>.Shared.Rent(w * h + 2 * cw * ch);
         for (int i = 0; i < w * h; i++) buf[i] = (byte)(yuv.Y[i] >> (depth - 8));
         for (int i = 0; i < cw * ch; i++) { buf[w * h + i] = (byte)(u[i] >> (depth - 8)); buf[w * h + cw * ch + i] = (byte)(v[i] >> (depth - 8)); }
         using var frameYuv = new Av1.DecodedVideoFrame(w, h, format, 0, buf, 0, w, w * h, cw, w * h + cw * ch, cw)

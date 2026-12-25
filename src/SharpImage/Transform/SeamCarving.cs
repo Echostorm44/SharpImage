@@ -45,7 +45,7 @@ public static class SeamCarving
         {
             int curWidth = (int)current.Columns;
             int curHeight = (int)current.Rows;
-            var energyPool = ArrayPool<double>.Shared.Rent(curWidth * curHeight);
+            var energyPool = LargeBufferPool<double>.Shared.Rent(curWidth * curHeight);
             try
             {
                 ComputeEnergyMap(current, energyPool);
@@ -56,7 +56,7 @@ public static class SeamCarving
             }
             finally
             {
-                ArrayPool<double>.Shared.Return(energyPool);
+                LargeBufferPool<double>.Shared.Return(energyPool);
             }
         }
 
@@ -66,7 +66,7 @@ public static class SeamCarving
         {
             int curWidth = (int)current.Columns;
             int curHeight = (int)current.Rows;
-            var energyPool = ArrayPool<double>.Shared.Rent(curWidth * curHeight);
+            var energyPool = LargeBufferPool<double>.Shared.Rent(curWidth * curHeight);
             try
             {
                 ComputeEnergyMap(current, energyPool);
@@ -77,7 +77,7 @@ public static class SeamCarving
             }
             finally
             {
-                ArrayPool<double>.Shared.Return(energyPool);
+                LargeBufferPool<double>.Shared.Return(energyPool);
             }
         }
 
@@ -188,7 +188,7 @@ public static class SeamCarving
     private static int[] FindVerticalSeam(double[] energy, int width, int height)
     {
         // Cumulative energy matrix
-        var cumulative = ArrayPool<double>.Shared.Rent(width * height);
+        var cumulative = LargeBufferPool<double>.Shared.Rent(width * height);
         try
         {
             // First row: copy energy directly
@@ -255,7 +255,7 @@ public static class SeamCarving
         }
         finally
         {
-            ArrayPool<double>.Shared.Return(cumulative);
+            LargeBufferPool<double>.Shared.Return(cumulative);
         }
     }
 
@@ -267,7 +267,7 @@ public static class SeamCarving
     /// </summary>
     private static int[] FindHorizontalSeam(double[] energy, int width, int height)
     {
-        var cumulative = ArrayPool<double>.Shared.Rent(width * height);
+        var cumulative = LargeBufferPool<double>.Shared.Rent(width * height);
         try
         {
             // First column: copy energy directly
@@ -330,7 +330,7 @@ public static class SeamCarving
         }
         finally
         {
-            ArrayPool<double>.Shared.Return(cumulative);
+            LargeBufferPool<double>.Shared.Return(cumulative);
         }
     }
 

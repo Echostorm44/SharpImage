@@ -114,7 +114,7 @@ public static class PngCoder
 
             if (chunkType == ChunkIHDR)
             {
-                byte[] ihdrData = ArrayPool<byte>.Shared.Rent(dataLength);
+                byte[] ihdrData = LargeBufferPool<byte>.Shared.Rent(dataLength);
                 try
                 {
                     ReadExact(stream, ihdrData.AsSpan(0, dataLength));
@@ -132,7 +132,7 @@ public static class PngCoder
                 }
                 finally
                 {
-                    ArrayPool<byte>.Shared.Return(ihdrData);
+                    LargeBufferPool<byte>.Shared.Return(ihdrData);
                 }
             }
             else if (chunkType == ChunkPLTE)
@@ -149,7 +149,7 @@ public static class PngCoder
             }
             else if (chunkType == ChunkgAMA)
             {
-                byte[] gamaData = ArrayPool<byte>.Shared.Rent(dataLength);
+                byte[] gamaData = LargeBufferPool<byte>.Shared.Rent(dataLength);
                 try
                 {
                     ReadExact(stream, gamaData.AsSpan(0, dataLength));
@@ -159,12 +159,12 @@ public static class PngCoder
                 }
                 finally
                 {
-                    ArrayPool<byte>.Shared.Return(gamaData);
+                    LargeBufferPool<byte>.Shared.Return(gamaData);
                 }
             }
             else if (chunkType == ChunkpHYs)
             {
-                byte[] physData = ArrayPool<byte>.Shared.Rent(dataLength);
+                byte[] physData = LargeBufferPool<byte>.Shared.Rent(dataLength);
                 try
                 {
                     ReadExact(stream, physData.AsSpan(0, dataLength));
@@ -180,13 +180,13 @@ public static class PngCoder
                 }
                 finally
                 {
-                    ArrayPool<byte>.Shared.Return(physData);
+                    LargeBufferPool<byte>.Shared.Return(physData);
                 }
             }
             else if (chunkType == ChunkIDAT)
             {
                 // Stream IDAT data into our collector
-                byte[] idatData = ArrayPool<byte>.Shared.Rent(dataLength);
+                byte[] idatData = LargeBufferPool<byte>.Shared.Rent(dataLength);
                 try
                 {
                     ReadExact(stream, idatData.AsSpan(0, dataLength));
@@ -195,7 +195,7 @@ public static class PngCoder
                 }
                 finally
                 {
-                    ArrayPool<byte>.Shared.Return(idatData);
+                    LargeBufferPool<byte>.Shared.Return(idatData);
                 }
             }
             else if (chunkType == ChunkIEND)
@@ -203,14 +203,14 @@ public static class PngCoder
                 // Skip CRC for IEND (no data)
                 if (dataLength > 0)
                 {
-                    byte[] skip = ArrayPool<byte>.Shared.Rent(dataLength);
+                    byte[] skip = LargeBufferPool<byte>.Shared.Rent(dataLength);
                     try
                     {
                         ReadExact(stream, skip.AsSpan(0, dataLength));
                     }
                     finally
                     {
-                        ArrayPool<byte>.Shared.Return(skip);
+                        LargeBufferPool<byte>.Shared.Return(skip);
                     }
                 }
                 // Read CRC
@@ -688,9 +688,9 @@ public static class PngCoder
         using var compressedStream = new MemoryStream();
         using (var zlibStream = new ZLibStream(compressedStream, CompressionLevel.Optimal, leaveOpen: true))
         {
-            byte[] currentRow = ArrayPool<byte>.Shared.Rent(rawBytesPerRow);
-            byte[] previousRow = ArrayPool<byte>.Shared.Rent(rawBytesPerRow);
-            byte[] filteredRow = ArrayPool<byte>.Shared.Rent(rawBytesPerRow);
+            byte[] currentRow = LargeBufferPool<byte>.Shared.Rent(rawBytesPerRow);
+            byte[] previousRow = LargeBufferPool<byte>.Shared.Rent(rawBytesPerRow);
+            byte[] filteredRow = LargeBufferPool<byte>.Shared.Rent(rawBytesPerRow);
             try
             {
                 Array.Clear(previousRow, 0, rawBytesPerRow);
@@ -720,9 +720,9 @@ public static class PngCoder
             }
             finally
             {
-                ArrayPool<byte>.Shared.Return(currentRow);
-                ArrayPool<byte>.Shared.Return(previousRow);
-                ArrayPool<byte>.Shared.Return(filteredRow);
+                LargeBufferPool<byte>.Shared.Return(currentRow);
+                LargeBufferPool<byte>.Shared.Return(previousRow);
+                LargeBufferPool<byte>.Shared.Return(filteredRow);
             }
         }
         return compressedStream.ToArray();
@@ -898,8 +898,8 @@ public static class PngCoder
         int stride = 1 + rawBytesPerRow; // filter byte + raw data
 
         // Allocate current and previous row buffers for unfiltering
-        byte[] currentRow = ArrayPool<byte>.Shared.Rent(rawBytesPerRow);
-        byte[] previousRow = ArrayPool<byte>.Shared.Rent(rawBytesPerRow);
+        byte[] currentRow = LargeBufferPool<byte>.Shared.Rent(rawBytesPerRow);
+        byte[] previousRow = LargeBufferPool<byte>.Shared.Rent(rawBytesPerRow);
         try
         {
             Array.Clear(previousRow, 0, rawBytesPerRow);
@@ -928,8 +928,8 @@ public static class PngCoder
         }
         finally
         {
-            ArrayPool<byte>.Shared.Return(currentRow);
-            ArrayPool<byte>.Shared.Return(previousRow);
+            LargeBufferPool<byte>.Shared.Return(currentRow);
+            LargeBufferPool<byte>.Shared.Return(previousRow);
         }
     }
 
@@ -1332,9 +1332,9 @@ public static class PngCoder
         using var compressedStream = new MemoryStream();
         using (var zlibStream = new ZLibStream(compressedStream, CompressionLevel.Optimal, leaveOpen: true))
         {
-            byte[] currentRow = ArrayPool<byte>.Shared.Rent(rawBytesPerRow);
-            byte[] previousRow = ArrayPool<byte>.Shared.Rent(rawBytesPerRow);
-            byte[] filteredRow = ArrayPool<byte>.Shared.Rent(rawBytesPerRow);
+            byte[] currentRow = LargeBufferPool<byte>.Shared.Rent(rawBytesPerRow);
+            byte[] previousRow = LargeBufferPool<byte>.Shared.Rent(rawBytesPerRow);
+            byte[] filteredRow = LargeBufferPool<byte>.Shared.Rent(rawBytesPerRow);
             try
             {
                 Array.Clear(previousRow, 0, rawBytesPerRow);
@@ -1372,9 +1372,9 @@ public static class PngCoder
             }
             finally
             {
-                ArrayPool<byte>.Shared.Return(currentRow);
-                ArrayPool<byte>.Shared.Return(previousRow);
-                ArrayPool<byte>.Shared.Return(filteredRow);
+                LargeBufferPool<byte>.Shared.Return(currentRow);
+                LargeBufferPool<byte>.Shared.Return(previousRow);
+                LargeBufferPool<byte>.Shared.Return(filteredRow);
             }
         }
 
@@ -1806,7 +1806,7 @@ public static class PngCoder
         }
         else
         {
-            byte[] skip = ArrayPool<byte>.Shared.Rent(Math.Min(count, 8192));
+            byte[] skip = LargeBufferPool<byte>.Shared.Rent(Math.Min(count, 8192));
             try
             {
                 int remaining = count;
@@ -1824,7 +1824,7 @@ public static class PngCoder
             }
             finally
             {
-                ArrayPool<byte>.Shared.Return(skip);
+                LargeBufferPool<byte>.Shared.Return(skip);
             }
         }
     }

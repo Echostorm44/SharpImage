@@ -1,3 +1,4 @@
+using SharpImage.Core;
 using System.Buffers;
 using SharpImage.Image;
 
@@ -55,7 +56,7 @@ public static partial class HeifCoder
         {
             int bps = BitDepth > 8 ? 2 : 1;
             int ySize = W * H * bps, cSize = Cw * Ch * bps;
-            byte[] buf = ArrayPool<byte>.Shared.Rent(ySize + (2 * cSize) + 1);
+            byte[] buf = LargeBufferPool<byte>.Shared.Rent(ySize + (2 * cSize) + 1);
             Write(Y, W, H, buf, 0, bps);
             if (Cb != null)
             {

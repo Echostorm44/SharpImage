@@ -396,7 +396,7 @@ public static partial class HeifCoder
         var format = mono || (ssX == 1 && ssY == 1) ? Av1.PixelFormat.Yuv420P : ssY == 0 && ssX == 1 ? Av1.PixelFormat.Yuv422P : Av1.PixelFormat.Yuv444P;
         int cw = mono ? (w + 1) / 2 : i0.Widths[1], chh = mono ? (h + 1) / 2 : i0.Heights[1];
         ushort[] u = mono ? new ushort[cw * chh] : outPlanes[1], v = mono ? new ushort[cw * chh] : outPlanes[2];
-        byte[] buf = ArrayPool<byte>.Shared.Rent(w * h + 2 * cw * chh);
+        byte[] buf = LargeBufferPool<byte>.Shared.Rent(w * h + 2 * cw * chh);
         using var frameYuv = new Av1.DecodedVideoFrame(w, h, format, 0, buf, 0, w, w * h, cw, w * h + cw * chh, cw)
         {
             BitDepth = depth, YPlane16 = outPlanes[0], UPlane16 = u, VPlane16 = v,

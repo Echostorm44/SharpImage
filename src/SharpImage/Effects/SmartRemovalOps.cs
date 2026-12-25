@@ -36,8 +36,8 @@ public static class SmartRemovalOps
 
         // Convert to grayscale luminance
         int pixelCount = height * width;
-        var luminance = ArrayPool<double>.Shared.Rent(pixelCount);
-        var saliency = ArrayPool<double>.Shared.Rent(pixelCount);
+        var luminance = LargeBufferPool<double>.Shared.Rent(pixelCount);
+        var saliency = LargeBufferPool<double>.Shared.Rent(pixelCount);
         Array.Clear(saliency, 0, pixelCount);
         double[]? rentedSaliency = saliency;
         try
@@ -73,7 +73,7 @@ public static class SmartRemovalOps
 
             // Apply Gaussian smoothing for cleaner map — returns new heap array
             var smoothedSaliency = BoxBlurDouble(saliency, width, height, 5);
-            ArrayPool<double>.Shared.Return(saliency);
+            LargeBufferPool<double>.Shared.Return(saliency);
             rentedSaliency = null;
             saliency = smoothedSaliency;
 
@@ -99,9 +99,9 @@ public static class SmartRemovalOps
         }
         finally
         {
-            ArrayPool<double>.Shared.Return(luminance);
+            LargeBufferPool<double>.Shared.Return(luminance);
             if (rentedSaliency != null)
-                ArrayPool<double>.Shared.Return(rentedSaliency);
+                LargeBufferPool<double>.Shared.Return(rentedSaliency);
         }
     }
 
@@ -239,9 +239,9 @@ public static class SmartRemovalOps
         // Iterative Poisson relaxation on the filled image within mask boundary
         int blendIterations = 50;
         int bufLen = height * width * channels;
-        var current = ArrayPool<double>.Shared.Rent(bufLen);
-        var next = ArrayPool<double>.Shared.Rent(bufLen);
-        var sourceData = ArrayPool<double>.Shared.Rent(bufLen);
+        var current = LargeBufferPool<double>.Shared.Rent(bufLen);
+        var next = LargeBufferPool<double>.Shared.Rent(bufLen);
+        var sourceData = LargeBufferPool<double>.Shared.Rent(bufLen);
 
         try
         {
@@ -330,9 +330,9 @@ public static class SmartRemovalOps
         }
         finally
         {
-            ArrayPool<double>.Shared.Return(current);
-            ArrayPool<double>.Shared.Return(next);
-            ArrayPool<double>.Shared.Return(sourceData);
+            LargeBufferPool<double>.Shared.Return(current);
+            LargeBufferPool<double>.Shared.Return(next);
+            LargeBufferPool<double>.Shared.Return(sourceData);
         }
     }
 
@@ -401,7 +401,7 @@ public static class SmartRemovalOps
     {
         int len = width * height;
         var result = new double[len];
-        var temp = ArrayPool<double>.Shared.Rent(len);
+        var temp = LargeBufferPool<double>.Shared.Rent(len);
 
         try
         {
@@ -467,7 +467,7 @@ public static class SmartRemovalOps
         }
         finally
         {
-            ArrayPool<double>.Shared.Return(temp);
+            LargeBufferPool<double>.Shared.Return(temp);
         }
     }
 }

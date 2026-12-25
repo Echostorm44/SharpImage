@@ -58,7 +58,7 @@ public static class BmpCoder
         }
 
         // Read rest of DIB header
-        byte[] dibHeader = ArrayPool<byte>.Shared.Rent((int)dibHeaderSize);
+        byte[] dibHeader = LargeBufferPool<byte>.Shared.Rent((int)dibHeaderSize);
         try
         {
             BinaryPrimitives.WriteUInt32LittleEndian(dibHeader, dibHeaderSize);
@@ -205,7 +205,7 @@ public static class BmpCoder
         }
         finally
         {
-            ArrayPool<byte>.Shared.Return(dibHeader);
+            LargeBufferPool<byte>.Shared.Return(dibHeader);
         }
     }
 
@@ -267,7 +267,7 @@ public static class BmpCoder
         stream.Write(dib);
 
         // Pixel data: bottom-up, BGR(A) order
-        byte[] rowBuffer = ArrayPool<byte>.Shared.Rent(scanlineBytes);
+        byte[] rowBuffer = LargeBufferPool<byte>.Shared.Rent(scanlineBytes);
         try
         {
             for (long y = image.Rows - 1;y >= 0;y--)
@@ -308,7 +308,7 @@ public static class BmpCoder
         }
         finally
         {
-            ArrayPool<byte>.Shared.Return(rowBuffer);
+            LargeBufferPool<byte>.Shared.Return(rowBuffer);
         }
     }
 
@@ -327,7 +327,7 @@ public static class BmpCoder
         int width = (int)frame.Columns;
         int height = (int)frame.Rows;
         int scanlineBytes = (width * bitsPerPixel + 31) / 32 * 4;
-        byte[] rowBuffer = ArrayPool<byte>.Shared.Rent(scanlineBytes);
+        byte[] rowBuffer = LargeBufferPool<byte>.Shared.Rent(scanlineBytes);
 
         try
         {
@@ -363,7 +363,7 @@ public static class BmpCoder
         }
         finally
         {
-            ArrayPool<byte>.Shared.Return(rowBuffer);
+            LargeBufferPool<byte>.Shared.Return(rowBuffer);
         }
     }
 
@@ -710,7 +710,7 @@ public static class BmpCoder
     private static ushort[][] ReadPalette(Stream stream, int count, int bytesPerEntry, int totalPaletteBytes)
     {
         int actualBytes = count * bytesPerEntry;
-        byte[] buffer = ArrayPool<byte>.Shared.Rent(Math.Max(actualBytes, totalPaletteBytes));
+        byte[] buffer = LargeBufferPool<byte>.Shared.Rent(Math.Max(actualBytes, totalPaletteBytes));
         try
         {
             int toRead = totalPaletteBytes > 0 ? totalPaletteBytes : actualBytes;
@@ -729,7 +729,7 @@ public static class BmpCoder
         }
         finally
         {
-            ArrayPool<byte>.Shared.Return(buffer);
+            LargeBufferPool<byte>.Shared.Return(buffer);
         }
     }
 

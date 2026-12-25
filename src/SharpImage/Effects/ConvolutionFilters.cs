@@ -331,7 +331,7 @@ public static class ConvolutionFilters
         int radius = kernel.Length / 2;
 
         // Pass 1: Horizontal
-        var tempBuffer = ArrayPool<float>.Shared.Rent(width * height * channels);
+        var tempBuffer = LargeBufferPool<float>.Shared.Rent(width * height * channels);
 
         try
         {
@@ -384,7 +384,7 @@ public static class ConvolutionFilters
         }
         finally
         {
-            ArrayPool<float>.Shared.Return(tempBuffer);
+            LargeBufferPool<float>.Shared.Return(tempBuffer);
         }
     }
 
@@ -496,7 +496,7 @@ public static class ConvolutionFilters
         }
         finally
         {
-            ArrayPool<double>.Shared.Return(edgeStrength);
+            LargeBufferPool<double>.Shared.Return(edgeStrength);
         }
     }
 
@@ -556,7 +556,7 @@ public static class ConvolutionFilters
         }
         finally
         {
-            ArrayPool<double>.Shared.Return(edgeStrength);
+            LargeBufferPool<double>.Shared.Return(edgeStrength);
         }
     }
 
@@ -570,7 +570,7 @@ public static class ConvolutionFilters
         int height = (int)edgeImage.Rows;
         int channels = edgeImage.NumberOfChannels;
         int mapLen = width * height;
-        double[] map = ArrayPool<double>.Shared.Rent(mapLen);
+        double[] map = LargeBufferPool<double>.Shared.Rent(mapLen);
 
         // Find max luminance for normalization
         double maxLuma = 1.0;

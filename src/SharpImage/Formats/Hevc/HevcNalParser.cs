@@ -1,6 +1,7 @@
 // HEVC NAL Unit Parser with SIMD start code detection
 // Builds on H.264 parser infrastructure but handles 2-byte HEVC NAL headers
 
+using SharpImage.Core;
 using System;
 using System.Buffers;
 using System.Runtime.CompilerServices;
@@ -182,12 +183,12 @@ public static class HevcNalParser
         }
 
         // Worst case: same size as input
-        byte[] rbsp = ArrayPool<byte>.Shared.Rent(nalPayload.Length);
+        byte[] rbsp = LargeBufferPool<byte>.Shared.Rent(nalPayload.Length);
         int rbspLength = 0;
         int zeroCount = 0;
 
         // Track positions of removed emulation prevention bytes (typically very few)
-        int[] removedPositions = ArrayPool<int>.Shared.Rent(64);
+        int[] removedPositions = LargeBufferPool<int>.Shared.Rent(64);
         int removedCount = 0;
 
         try
@@ -207,9 +208,9 @@ public static class HevcNalParser
                         {
                             if (removedCount >= removedPositions.Length)
                             {
-                                var larger = ArrayPool<int>.Shared.Rent(removedPositions.Length * 2);
+                                var larger = LargeBufferPool<int>.Shared.Rent(removedPositions.Length * 2);
                                 Array.Copy(removedPositions, larger, removedCount);
-                                ArrayPool<int>.Shared.Return(removedPositions);
+                                LargeBufferPool<int>.Shared.Return(removedPositions);
                                 removedPositions = larger;
                             }
                             removedPositions[removedCount++] = i;
@@ -222,9 +223,9 @@ public static class HevcNalParser
                         // 0x03 at end of stream - skip it
                         if (removedCount >= removedPositions.Length)
                         {
-                            var larger = ArrayPool<int>.Shared.Rent(removedPositions.Length * 2);
+                            var larger = LargeBufferPool<int>.Shared.Rent(removedPositions.Length * 2);
                             Array.Copy(removedPositions, larger, removedCount);
-                            ArrayPool<int>.Shared.Return(removedPositions);
+                            LargeBufferPool<int>.Shared.Return(removedPositions);
                             removedPositions = larger;
                         }
                         removedPositions[removedCount++] = i;
@@ -251,8 +252,8 @@ public static class HevcNalParser
         }
         finally
         {
-            ArrayPool<byte>.Shared.Return(rbsp);
-            ArrayPool<int>.Shared.Return(removedPositions);
+            LargeBufferPool<byte>.Shared.Return(rbsp);
+            LargeBufferPool<int>.Shared.Return(removedPositions);
         }
     }
 

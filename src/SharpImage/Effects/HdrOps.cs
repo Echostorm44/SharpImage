@@ -38,8 +38,8 @@ public static class HdrOps
         // HDR accumulation in double precision — per-pixel weight (not per-channel)
         int hdrDataLen = height * width * colorChannels;
         int weightSumLen = height * width;
-        var hdrData = ArrayPool<double>.Shared.Rent(hdrDataLen);
-        var weightSum = ArrayPool<double>.Shared.Rent(weightSumLen);
+        var hdrData = LargeBufferPool<double>.Shared.Rent(hdrDataLen);
+        var weightSum = LargeBufferPool<double>.Shared.Rent(weightSumLen);
         Array.Clear(hdrData, 0, hdrDataLen);
         Array.Clear(weightSum, 0, weightSumLen);
 
@@ -127,8 +127,8 @@ public static class HdrOps
         }
         finally
         {
-            ArrayPool<double>.Shared.Return(hdrData);
-            ArrayPool<double>.Shared.Return(weightSum);
+            LargeBufferPool<double>.Shared.Return(hdrData);
+            LargeBufferPool<double>.Shared.Return(weightSum);
         }
     }
 

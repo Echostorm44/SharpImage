@@ -281,7 +281,7 @@ public static class PnmCoder
         frame.FormatName = "PBM";
 
         int bytesPerRow = (width + 7) / 8;
-        byte[] rowBuffer = ArrayPool<byte>.Shared.Rent(bytesPerRow);
+        byte[] rowBuffer = LargeBufferPool<byte>.Shared.Rent(bytesPerRow);
         try
         {
             for (int y = 0;y < height;y++)
@@ -304,7 +304,7 @@ public static class PnmCoder
         }
         finally
         {
-            ArrayPool<byte>.Shared.Return(rowBuffer);
+            LargeBufferPool<byte>.Shared.Return(rowBuffer);
         }
 
         return frame;
@@ -315,7 +315,7 @@ public static class PnmCoder
         WriteHeaderLine(stream, $"P4\n{image.Columns} {image.Rows}\n");
 
         int bytesPerRow = ((int)image.Columns + 7) / 8;
-        byte[] rowBuffer = ArrayPool<byte>.Shared.Rent(bytesPerRow);
+        byte[] rowBuffer = LargeBufferPool<byte>.Shared.Rent(bytesPerRow);
         try
         {
             for (int y = 0;y < image.Rows;y++)
@@ -341,7 +341,7 @@ public static class PnmCoder
         }
         finally
         {
-            ArrayPool<byte>.Shared.Return(rowBuffer);
+            LargeBufferPool<byte>.Shared.Return(rowBuffer);
         }
     }
 
@@ -361,7 +361,7 @@ public static class PnmCoder
         bool is16Bit = maxval > 255;
         int bytesPerSample = is16Bit ? 2 : 1;
         int bytesPerRow = width * bytesPerSample;
-        byte[] rowBuffer = ArrayPool<byte>.Shared.Rent(bytesPerRow);
+        byte[] rowBuffer = LargeBufferPool<byte>.Shared.Rent(bytesPerRow);
 
         try
         {
@@ -392,7 +392,7 @@ public static class PnmCoder
         }
         finally
         {
-            ArrayPool<byte>.Shared.Return(rowBuffer);
+            LargeBufferPool<byte>.Shared.Return(rowBuffer);
         }
 
         return frame;
@@ -406,7 +406,7 @@ public static class PnmCoder
         bool is16Bit = maxval > 255;
         int bytesPerSample = is16Bit ? 2 : 1;
         int bytesPerRow = (int)image.Columns * bytesPerSample;
-        byte[] rowBuffer = ArrayPool<byte>.Shared.Rent(bytesPerRow);
+        byte[] rowBuffer = LargeBufferPool<byte>.Shared.Rent(bytesPerRow);
 
         try
         {
@@ -436,7 +436,7 @@ public static class PnmCoder
         }
         finally
         {
-            ArrayPool<byte>.Shared.Return(rowBuffer);
+            LargeBufferPool<byte>.Shared.Return(rowBuffer);
         }
     }
 
@@ -456,7 +456,7 @@ public static class PnmCoder
         bool is16Bit = maxval > 255;
         int bytesPerSample = is16Bit ? 2 : 1;
         int bytesPerRow = width * 3 * bytesPerSample;
-        byte[] rowBuffer = ArrayPool<byte>.Shared.Rent(bytesPerRow);
+        byte[] rowBuffer = LargeBufferPool<byte>.Shared.Rent(bytesPerRow);
 
         try
         {
@@ -494,7 +494,7 @@ public static class PnmCoder
         }
         finally
         {
-            ArrayPool<byte>.Shared.Return(rowBuffer);
+            LargeBufferPool<byte>.Shared.Return(rowBuffer);
         }
 
         return frame;
@@ -508,7 +508,7 @@ public static class PnmCoder
         bool is16Bit = maxval > 255;
         int bytesPerSample = is16Bit ? 2 : 1;
         int bytesPerRow = (int)image.Columns * 3 * bytesPerSample;
-        byte[] rowBuffer = ArrayPool<byte>.Shared.Rent(bytesPerRow);
+        byte[] rowBuffer = LargeBufferPool<byte>.Shared.Rent(bytesPerRow);
 
         try
         {
@@ -555,7 +555,7 @@ public static class PnmCoder
         }
         finally
         {
-            ArrayPool<byte>.Shared.Return(rowBuffer);
+            LargeBufferPool<byte>.Shared.Return(rowBuffer);
         }
     }
 
@@ -631,7 +631,7 @@ public static class PnmCoder
         bool is16Bit = maxval > 255;
         int bytesPerSample = is16Bit ? 2 : 1;
         int bytesPerRow = width * depth * bytesPerSample;
-        byte[] rowBuffer = ArrayPool<byte>.Shared.Rent(bytesPerRow);
+        byte[] rowBuffer = LargeBufferPool<byte>.Shared.Rent(bytesPerRow);
 
         try
         {
@@ -670,7 +670,7 @@ public static class PnmCoder
         }
         finally
         {
-            ArrayPool<byte>.Shared.Return(rowBuffer);
+            LargeBufferPool<byte>.Shared.Return(rowBuffer);
         }
 
         return frame;
@@ -697,7 +697,7 @@ public static class PnmCoder
         bool is16Bit = maxval > 255;
         int bytesPerSample = is16Bit ? 2 : 1;
         int bytesPerRow = (int)image.Columns * depth * bytesPerSample;
-        byte[] rowBuffer = ArrayPool<byte>.Shared.Rent(bytesPerRow);
+        byte[] rowBuffer = LargeBufferPool<byte>.Shared.Rent(bytesPerRow);
 
         try
         {
@@ -731,7 +731,7 @@ public static class PnmCoder
         }
         finally
         {
-            ArrayPool<byte>.Shared.Return(rowBuffer);
+            LargeBufferPool<byte>.Shared.Return(rowBuffer);
         }
     }
 

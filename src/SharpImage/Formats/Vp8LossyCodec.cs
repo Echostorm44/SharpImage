@@ -571,9 +571,9 @@ internal static class Vp8LossyCodec
         int uvStride = mbWidth * 8;
         int yPlaneSize = yStride * mbHeight * 16;
         int uvPlaneSize = uvStride * mbHeight * 8;
-        byte[] yPlane = ArrayPool<byte>.Shared.Rent(yPlaneSize);
-        byte[] uPlane = ArrayPool<byte>.Shared.Rent(uvPlaneSize);
-        byte[] vPlane = ArrayPool<byte>.Shared.Rent(uvPlaneSize);
+        byte[] yPlane = LargeBufferPool<byte>.Shared.Rent(yPlaneSize);
+        byte[] uPlane = LargeBufferPool<byte>.Shared.Rent(uvPlaneSize);
+        byte[] vPlane = LargeBufferPool<byte>.Shared.Rent(uvPlaneSize);
         try
         {
 
@@ -1076,8 +1076,8 @@ internal static class Vp8LossyCodec
 
         // Upsample the 4:2:0 chroma to full resolution using libwebp's "fancy" (bilinear
         // 9:3:3:1) upsampler so colour edges match the reference decoder bit-for-bit.
-        byte[] uFull = ArrayPool<byte>.Shared.Rent(width * height);
-        byte[] vFull = ArrayPool<byte>.Shared.Rent(width * height);
+        byte[] uFull = LargeBufferPool<byte>.Shared.Rent(width * height);
+        byte[] vFull = LargeBufferPool<byte>.Shared.Rent(width * height);
         try
         {
             int uvHeight = (height + 1) / 2;
@@ -1128,15 +1128,15 @@ internal static class Vp8LossyCodec
         }
         finally
         {
-            ArrayPool<byte>.Shared.Return(uFull);
-            ArrayPool<byte>.Shared.Return(vFull);
+            LargeBufferPool<byte>.Shared.Return(uFull);
+            LargeBufferPool<byte>.Shared.Return(vFull);
         }
         }
         finally
         {
-            ArrayPool<byte>.Shared.Return(yPlane);
-            ArrayPool<byte>.Shared.Return(uPlane);
-            ArrayPool<byte>.Shared.Return(vPlane);
+            LargeBufferPool<byte>.Shared.Return(yPlane);
+            LargeBufferPool<byte>.Shared.Return(uPlane);
+            LargeBufferPool<byte>.Shared.Return(vPlane);
         }
     }
 

@@ -186,8 +186,8 @@ public static class ImageCompare
         int pixelCount = width * height;
 
         // Use ArrayPool instead of allocating new arrays
-        var lumABuf = ArrayPool<double>.Shared.Rent(pixelCount);
-        var lumBBuf = ArrayPool<double>.Shared.Rent(pixelCount);
+        var lumABuf = LargeBufferPool<double>.Shared.Rent(pixelCount);
+        var lumBBuf = LargeBufferPool<double>.Shared.Rent(pixelCount);
         try
         {
             var lumA = lumABuf.AsSpan(0, pixelCount);
@@ -252,8 +252,8 @@ public static class ImageCompare
         }
         finally
         {
-            ArrayPool<double>.Shared.Return(lumABuf);
-            ArrayPool<double>.Shared.Return(lumBBuf);
+            LargeBufferPool<double>.Shared.Return(lumABuf);
+            LargeBufferPool<double>.Shared.Return(lumBBuf);
         }
     }
 

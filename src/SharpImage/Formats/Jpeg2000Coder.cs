@@ -318,7 +318,7 @@ public static class Jpeg2000Coder
         int[][] componentData = new int[numComponents][];
         for (int c = 0;c < numComponents;c++)
         {
-            componentData[c] = ArrayPool<int>.Shared.Rent(componentBufSize);
+            componentData[c] = LargeBufferPool<int>.Shared.Rent(componentBufSize);
             Array.Clear(componentData[c], 0, componentBufSize);
         }
 
@@ -364,7 +364,7 @@ public static class Jpeg2000Coder
         finally
         {
             for (int c = 0; c < numComponents; c++)
-                ArrayPool<int>.Shared.Return(componentData[c]);
+                LargeBufferPool<int>.Shared.Return(componentData[c]);
         }
     }
 
@@ -437,7 +437,7 @@ public static class Jpeg2000Coder
         int[][] componentData = new int[numComponents][];
         for (int c = 0; c < numComponents; c++)
         {
-            componentData[c] = ArrayPool<int>.Shared.Rent(encComponentBufSize);
+            componentData[c] = LargeBufferPool<int>.Shared.Rent(encComponentBufSize);
         }
 
         try
@@ -575,7 +575,7 @@ public static class Jpeg2000Coder
         finally
         {
             for (int c = 0; c < numComponents; c++)
-                ArrayPool<int>.Shared.Return(componentData[c]);
+                LargeBufferPool<int>.Shared.Return(componentData[c]);
         }
     }
 
@@ -589,7 +589,7 @@ public static class Jpeg2000Coder
     private static void ForwardDwt53(int[] data, int w, int h, int levels)
     {
         int currentW = w, currentH = h;
-        int[] temp = ArrayPool<int>.Shared.Rent(Math.Max(w, h));
+        int[] temp = LargeBufferPool<int>.Shared.Rent(Math.Max(w, h));
         try
         {
 
@@ -656,7 +656,7 @@ public static class Jpeg2000Coder
         }
         finally
         {
-            ArrayPool<int>.Shared.Return(temp);
+            LargeBufferPool<int>.Shared.Return(temp);
         }
     }
 
@@ -676,7 +676,7 @@ public static class Jpeg2000Coder
             heights[i] = (heights[i - 1] + 1) / 2;
         }
 
-        int[] temp = ArrayPool<int>.Shared.Rent(Math.Max(w, h));
+        int[] temp = LargeBufferPool<int>.Shared.Rent(Math.Max(w, h));
         try
         {
 
@@ -738,7 +738,7 @@ public static class Jpeg2000Coder
         }
         finally
         {
-            ArrayPool<int>.Shared.Return(temp);
+            LargeBufferPool<int>.Shared.Return(temp);
         }
     }
 
@@ -755,8 +755,8 @@ public static class Jpeg2000Coder
         const double k = 1.230174105;
 
         int fdataSize = w * h;
-        double[] fdata = ArrayPool<double>.Shared.Rent(fdataSize);
-        double[] temp = ArrayPool<double>.Shared.Rent(Math.Max(w, h));
+        double[] fdata = LargeBufferPool<double>.Shared.Rent(fdataSize);
+        double[] temp = LargeBufferPool<double>.Shared.Rent(Math.Max(w, h));
         try
         {
         for (int i = 0;i < fdataSize;i++)
@@ -831,8 +831,8 @@ public static class Jpeg2000Coder
         }
         finally
         {
-            ArrayPool<double>.Shared.Return(fdata);
-            ArrayPool<double>.Shared.Return(temp);
+            LargeBufferPool<double>.Shared.Return(fdata);
+            LargeBufferPool<double>.Shared.Return(temp);
         }
     }
 

@@ -240,7 +240,7 @@ public static class GifCoder
 
         // Build palette and index map
         byte[] palette = new byte[256 * 3];
-        var indices = ArrayPool<byte>.Shared.Rent(width * height);
+        var indices = LargeBufferPool<byte>.Shared.Rent(width * height);
         try
         {
         var (colorCount, transparentIdx) = BuildPaletteWithAlpha(image, width, height, palette, indices);
@@ -301,7 +301,7 @@ public static class GifCoder
         }
         finally
         {
-            ArrayPool<byte>.Shared.Return(indices);
+            LargeBufferPool<byte>.Shared.Return(indices);
         }
     }
 
@@ -589,7 +589,7 @@ public static class GifCoder
         // Build global palette from first frame
         var firstFrame = sequence[0];
         byte[] globalPalette = new byte[256 * 3];
-        var firstIndices = ArrayPool<byte>.Shared.Rent((int)firstFrame.Columns * (int)firstFrame.Rows);
+        var firstIndices = LargeBufferPool<byte>.Shared.Rent((int)firstFrame.Columns * (int)firstFrame.Rows);
         try
         {
         var (globalColorCount, firstTransparentIdx) = BuildPaletteWithAlpha(
@@ -709,7 +709,7 @@ public static class GifCoder
         }
         finally
         {
-            ArrayPool<byte>.Shared.Return(firstIndices);
+            LargeBufferPool<byte>.Shared.Return(firstIndices);
         }
     }
 

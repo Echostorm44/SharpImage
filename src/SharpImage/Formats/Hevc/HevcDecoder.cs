@@ -1,6 +1,7 @@
 // HEVC/H.265 software video decoder
 // Reference: ITU-T H.265, VLC's modules/codec/hevc
 
+using SharpImage.Core;
 using System;
 using System.Buffers;
 using System.Buffers.Binary;
@@ -530,7 +531,7 @@ internal sealed partial class HevcDecoder
         int chromaSize = (width >> hShift) * (height >> vShift) * bytesPerSample * 2; // Cb + Cr
         int frameSize = lumaSize + chromaSize;
 
-        currentFrameBuffer = ArrayPool<byte>.Shared.Rent(frameSize);
+        currentFrameBuffer = LargeBufferPool<byte>.Shared.Rent(frameSize);
         Array.Clear(currentFrameBuffer, 0, currentFrameBuffer.Length);
         
         // CTB size can be 16, 32, or 64 - allocate for largest
@@ -928,7 +929,7 @@ internal sealed partial class HevcDecoder
             // Force buffer reallocation
             if (currentFrameBuffer != null)
             {
-                ArrayPool<byte>.Shared.Return(currentFrameBuffer);
+                LargeBufferPool<byte>.Shared.Return(currentFrameBuffer);
                 currentFrameBuffer = null;
             }
         }
@@ -1751,7 +1752,7 @@ internal sealed partial class HevcDecoder
         int chromaSize = lumaSize / 2; // 4:2:0
         int totalSize = lumaSize + chromaSize;
         
-        byte[] buffer = ArrayPool<byte>.Shared.Rent(totalSize);
+        byte[] buffer = LargeBufferPool<byte>.Shared.Rent(totalSize);
         
         if (bytesPerSample == 1)
         {
@@ -1821,7 +1822,7 @@ internal sealed partial class HevcDecoder
             if ((dpb[i].Flags & FrameFlagUnavailable) != 0)
             {
                 if (dpb[i].Buffer != null)
-                    ArrayPool<byte>.Shared.Return(dpb[i].Buffer!);
+                    LargeBufferPool<byte>.Shared.Return(dpb[i].Buffer!);
                 dpb[i] = default;
                 continue;
             }
@@ -2772,7 +2773,7 @@ internal sealed partial class HevcDecoder
         // to prevent in-place corruption when CTUs are processed in raster order.
         // Without this, a CTU's SAO-modified boundary pixels corrupt neighbor
         // reads for the adjacent CTU (FFmpeg uses per-CTU backup buffers instead).
-        byte[] preSaoCopy = ArrayPool<byte>.Shared.Rent(totalFrameBytes);
+        byte[] preSaoCopy = LargeBufferPool<byte>.Shared.Rent(totalFrameBytes);
         buffer.Slice(0, totalFrameBytes).CopyTo(preSaoCopy);
         var readBuffer = preSaoCopy.AsSpan();
 
@@ -2898,7 +2899,7 @@ internal sealed partial class HevcDecoder
         }
         finally
         {
-            ArrayPool<byte>.Shared.Return(preSaoCopy);
+            LargeBufferPool<byte>.Shared.Return(preSaoCopy);
         }
     }
 
@@ -3179,7 +3180,7 @@ internal sealed partial class HevcDecoder
 
         // Allocate new buffer and copy pixel data for reference
         int frameSize = currentFrameBuffer.Length;
-        byte[] refBuffer = ArrayPool<byte>.Shared.Rent(frameSize);
+        byte[] refBuffer = LargeBufferPool<byte>.Shared.Rent(frameSize);
         currentFrameBuffer.AsSpan(0, frameSize).CopyTo(refBuffer);
 
         // Copy MV field for temporal MVP
@@ -3371,7 +3372,7 @@ internal sealed partial class HevcDecoder
     {
         // Don't return borrowed inter-layer ref buffers to the pool — they belong to another layer
         if (index != interLayerRefDpbIdx && dpb[index].Buffer != null)
-            ArrayPool<byte>.Shared.Return(dpb[index].Buffer!);
+            LargeBufferPool<byte>.Shared.Return(dpb[index].Buffer!);
 
         for (int i = index; i < dpbCount - 1; i++)
             dpb[i] = dpb[i + 1];
@@ -3390,7 +3391,7 @@ internal sealed partial class HevcDecoder
         for (int i = 0; i < dpbCount; i++)
         {
             if (dpb[i].Buffer != null)
-                ArrayPool<byte>.Shared.Return(dpb[i].Buffer!);
+                LargeBufferPool<byte>.Shared.Return(dpb[i].Buffer!);
             dpb[i] = default;
         }
         dpbCount = 0;
@@ -3594,7 +3595,7 @@ internal sealed partial class HevcDecoder
             int yPlaneSize = entry.CodedWidth * entry.CodedHeight * entry.BytesPerSample;
             int uvPlaneSize = (entry.CodedWidth >> hShift) * (entry.CodedHeight >> vShift) * entry.BytesPerSample;
             int totalSize = yPlaneSize + 2 * uvPlaneSize;
-            buffer = ArrayPool<byte>.Shared.Rent(totalSize);
+            buffer = LargeBufferPool<byte>.Shared.Rent(totalSize);
             entry.Buffer.AsSpan(0, totalSize).CopyTo(buffer);
         }
         else
@@ -3858,7 +3859,7 @@ internal sealed partial class HevcDecoder
         Flush();
 
         if (currentFrameBuffer != null)
-            ArrayPool<byte>.Shared.Return(currentFrameBuffer);
+            LargeBufferPool<byte>.Shared.Return(currentFrameBuffer);
 
         isDisposed = true;
     }

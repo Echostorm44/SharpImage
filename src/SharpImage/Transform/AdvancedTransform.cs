@@ -217,7 +217,7 @@ public static class AdvancedTransform
             focusMeasures[i] = ComputeFocusMeasure(images[i]);
 
         // For each pixel, pick the image with the highest focus measure
-        var bestSource = ArrayPool<int>.Shared.Rent(height * width);
+        var bestSource = LargeBufferPool<int>.Shared.Rent(height * width);
         int[] smoothedSource;
         try
         {
@@ -247,7 +247,7 @@ public static class AdvancedTransform
         }
         finally
         {
-            ArrayPool<int>.Shared.Return(bestSource);
+            LargeBufferPool<int>.Shared.Return(bestSource);
         }
 
         // Compose final image

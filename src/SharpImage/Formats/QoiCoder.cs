@@ -174,7 +174,7 @@ public static class QoiCoder
 
         // Max output size: header(14) + pixels * 5 (worst case RGBA) + end(8)
         int maxSize = 14 + width * height * 5 + 8;
-        byte[] output = ArrayPool<byte>.Shared.Rent(maxSize);
+        byte[] output = LargeBufferPool<byte>.Shared.Rent(maxSize);
         int pos = 0;
 
         try
@@ -303,7 +303,7 @@ public static class QoiCoder
         }
         finally
         {
-            ArrayPool<byte>.Shared.Return(output);
+            LargeBufferPool<byte>.Shared.Return(output);
         }
     }
 

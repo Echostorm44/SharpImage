@@ -76,10 +76,10 @@ public static class StitchingOps
 
         // Convert to grayscale luminance
         int pixelCount = height * width;
-        var gray = ArrayPool<double>.Shared.Rent(pixelCount);
-        var gradX = ArrayPool<double>.Shared.Rent(pixelCount);
-        var gradY = ArrayPool<double>.Shared.Rent(pixelCount);
-        var response = ArrayPool<double>.Shared.Rent(pixelCount);
+        var gray = LargeBufferPool<double>.Shared.Rent(pixelCount);
+        var gradX = LargeBufferPool<double>.Shared.Rent(pixelCount);
+        var gradY = LargeBufferPool<double>.Shared.Rent(pixelCount);
+        var response = LargeBufferPool<double>.Shared.Rent(pixelCount);
         Array.Clear(gradX, 0, pixelCount);
         Array.Clear(gradY, 0, pixelCount);
         Array.Clear(response, 0, pixelCount);
@@ -177,10 +177,10 @@ public static class StitchingOps
         }
         finally
         {
-            ArrayPool<double>.Shared.Return(gray);
-            ArrayPool<double>.Shared.Return(gradX);
-            ArrayPool<double>.Shared.Return(gradY);
-            ArrayPool<double>.Shared.Return(response);
+            LargeBufferPool<double>.Shared.Return(gray);
+            LargeBufferPool<double>.Shared.Return(gradX);
+            LargeBufferPool<double>.Shared.Return(gradY);
+            LargeBufferPool<double>.Shared.Return(response);
         }
     }
 
@@ -199,8 +199,8 @@ public static class StitchingOps
 
         // Build smoothed grayscale
         int pixelCount = height * width;
-        var gray = ArrayPool<double>.Shared.Rent(pixelCount);
-        var smoothed = ArrayPool<double>.Shared.Rent(pixelCount);
+        var gray = LargeBufferPool<double>.Shared.Rent(pixelCount);
+        var smoothed = LargeBufferPool<double>.Shared.Rent(pixelCount);
         Array.Clear(smoothed, 0, pixelCount);
 
         try
@@ -269,8 +269,8 @@ public static class StitchingOps
         }
         finally
         {
-            ArrayPool<double>.Shared.Return(gray);
-            ArrayPool<double>.Shared.Return(smoothed);
+            LargeBufferPool<double>.Shared.Return(gray);
+            LargeBufferPool<double>.Shared.Return(smoothed);
         }
     }
 

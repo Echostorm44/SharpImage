@@ -442,8 +442,8 @@ public static class BlurNoiseOps
         for (int c = 0; c < channels; c++)
         {
             // Extract channel into padded buffer (1-pixel border of replicated edge)
-            var pixels = ArrayPool<ushort>.Shared.Rent(paddedLen);
-            var buffer = ArrayPool<ushort>.Shared.Rent(paddedLen);
+            var pixels = LargeBufferPool<ushort>.Shared.Rent(paddedLen);
+            var buffer = LargeBufferPool<ushort>.Shared.Rent(paddedLen);
 
             try
             {
@@ -503,8 +503,8 @@ public static class BlurNoiseOps
             }
             finally
             {
-                ArrayPool<ushort>.Shared.Return(pixels);
-                ArrayPool<ushort>.Shared.Return(buffer);
+                LargeBufferPool<ushort>.Shared.Return(pixels);
+                LargeBufferPool<ushort>.Shared.Return(buffer);
             }
         }
 
@@ -606,9 +606,9 @@ public static class BlurNoiseOps
 
         // Process each color channel independently
         int pixelCount = width * height;
-        var channel = ArrayPool<float>.Shared.Rent(pixelCount);
-        var lowpass = ArrayPool<float>.Shared.Rent(pixelCount);
-        var temp = ArrayPool<float>.Shared.Rent(pixelCount);
+        var channel = LargeBufferPool<float>.Shared.Rent(pixelCount);
+        var lowpass = LargeBufferPool<float>.Shared.Rent(pixelCount);
+        var temp = LargeBufferPool<float>.Shared.Rent(pixelCount);
 
         try
         {
@@ -673,9 +673,9 @@ public static class BlurNoiseOps
         }
         finally
         {
-            ArrayPool<float>.Shared.Return(channel);
-            ArrayPool<float>.Shared.Return(lowpass);
-            ArrayPool<float>.Shared.Return(temp);
+            LargeBufferPool<float>.Shared.Return(channel);
+            LargeBufferPool<float>.Shared.Return(lowpass);
+            LargeBufferPool<float>.Shared.Return(temp);
         }
 
         return result;

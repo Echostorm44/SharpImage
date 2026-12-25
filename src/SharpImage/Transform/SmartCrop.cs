@@ -30,8 +30,8 @@ public static class SmartCrop
         targetWidth = Math.Min(targetWidth, srcW);
         targetHeight = Math.Min(targetHeight, srcH);
 
-        var grayscale = ArrayPool<byte>.Shared.Rent(srcW * srcH);
-        var edgeMag = ArrayPool<float>.Shared.Rent(srcW * srcH);
+        var grayscale = LargeBufferPool<byte>.Shared.Rent(srcW * srcH);
+        var edgeMag = LargeBufferPool<float>.Shared.Rent(srcW * srcH);
 
         try
         {
@@ -49,7 +49,7 @@ public static class SmartCrop
             // Build interest map for scoring within the foreground region
             var saliencyMap = BuildSaliencyMap(source, srcW, srcH);
             var entropyMap = BuildLocalEntropyMap(grayscale, srcW, srcH, blockSize: 16);
-            var interestMap = ArrayPool<float>.Shared.Rent(srcW * srcH);
+            var interestMap = LargeBufferPool<float>.Shared.Rent(srcW * srcH);
             var integralInterest = Array.Empty<double>();
             try
             {
@@ -129,17 +129,17 @@ public static class SmartCrop
             }
             finally
             {
-                ArrayPool<float>.Shared.Return(saliencyMap);
-                ArrayPool<float>.Shared.Return(entropyMap);
-                ArrayPool<float>.Shared.Return(interestMap);
+                LargeBufferPool<float>.Shared.Return(saliencyMap);
+                LargeBufferPool<float>.Shared.Return(entropyMap);
+                LargeBufferPool<float>.Shared.Return(interestMap);
                 if (integralInterest.Length > 0)
-                    ArrayPool<double>.Shared.Return(integralInterest);
+                    LargeBufferPool<double>.Shared.Return(integralInterest);
             }
         }
         finally
         {
-            ArrayPool<byte>.Shared.Return(grayscale);
-            ArrayPool<float>.Shared.Return(edgeMag);
+            LargeBufferPool<byte>.Shared.Return(grayscale);
+            LargeBufferPool<float>.Shared.Return(edgeMag);
         }
     }
 
@@ -156,8 +156,8 @@ public static class SmartCrop
         targetWidth = Math.Min(targetWidth, srcW);
         targetHeight = Math.Min(targetHeight, srcH);
 
-        var grayscale = ArrayPool<byte>.Shared.Rent(srcW * srcH);
-        var edgeMag = ArrayPool<float>.Shared.Rent(srcW * srcH);
+        var grayscale = LargeBufferPool<byte>.Shared.Rent(srcW * srcH);
+        var edgeMag = LargeBufferPool<float>.Shared.Rent(srcW * srcH);
 
         try
         {
@@ -173,7 +173,7 @@ public static class SmartCrop
 
             var saliencyMap = BuildSaliencyMap(source, srcW, srcH);
             var entropyMap = BuildLocalEntropyMap(grayscale, srcW, srcH, blockSize: 16);
-            var interestMap = ArrayPool<float>.Shared.Rent(srcW * srcH);
+            var interestMap = LargeBufferPool<float>.Shared.Rent(srcW * srcH);
             var integralInterest = Array.Empty<double>();
             try
             {
@@ -244,17 +244,17 @@ public static class SmartCrop
             }
             finally
             {
-                ArrayPool<float>.Shared.Return(saliencyMap);
-                ArrayPool<float>.Shared.Return(entropyMap);
-                ArrayPool<float>.Shared.Return(interestMap);
+                LargeBufferPool<float>.Shared.Return(saliencyMap);
+                LargeBufferPool<float>.Shared.Return(entropyMap);
+                LargeBufferPool<float>.Shared.Return(interestMap);
                 if (integralInterest.Length > 0)
-                    ArrayPool<double>.Shared.Return(integralInterest);
+                    LargeBufferPool<double>.Shared.Return(integralInterest);
             }
         }
         finally
         {
-            ArrayPool<byte>.Shared.Return(grayscale);
-            ArrayPool<float>.Shared.Return(edgeMag);
+            LargeBufferPool<byte>.Shared.Return(grayscale);
+            LargeBufferPool<float>.Shared.Return(edgeMag);
         }
     }
 
@@ -267,8 +267,8 @@ public static class SmartCrop
         int srcW = (int)source.Columns;
         int srcH = (int)source.Rows;
 
-        var grayscale = ArrayPool<byte>.Shared.Rent(srcW * srcH);
-        var edgeMag = ArrayPool<float>.Shared.Rent(srcW * srcH);
+        var grayscale = LargeBufferPool<byte>.Shared.Rent(srcW * srcH);
+        var edgeMag = LargeBufferPool<float>.Shared.Rent(srcW * srcH);
 
         try
         {
@@ -309,13 +309,13 @@ public static class SmartCrop
                 }
             });
 
-            ArrayPool<float>.Shared.Return(entropyMap);
+            LargeBufferPool<float>.Shared.Return(entropyMap);
             return result;
         }
         finally
         {
-            ArrayPool<byte>.Shared.Return(grayscale);
-            ArrayPool<float>.Shared.Return(edgeMag);
+            LargeBufferPool<byte>.Shared.Return(grayscale);
+            LargeBufferPool<float>.Shared.Return(edgeMag);
         }
     }
 
@@ -492,14 +492,14 @@ public static class SmartCrop
 
     static float[] BuildColorVarianceMap(ImageFrame source, int width, int height, int blockSize)
     {
-        var colorVar = ArrayPool<float>.Shared.Rent(width * height);
+        var colorVar = LargeBufferPool<float>.Shared.Rent(width * height);
         int halfBlock = blockSize / 2;
         int channels = source.HasAlpha ? 4 : 3;
 
         // Pre-extract normalized RGB for each pixel
-        var pixR = ArrayPool<float>.Shared.Rent(width * height);
-        var pixG = ArrayPool<float>.Shared.Rent(width * height);
-        var pixB = ArrayPool<float>.Shared.Rent(width * height);
+        var pixR = LargeBufferPool<float>.Shared.Rent(width * height);
+        var pixG = LargeBufferPool<float>.Shared.Rent(width * height);
+        var pixB = LargeBufferPool<float>.Shared.Rent(width * height);
 
         try
         {
@@ -551,9 +551,9 @@ public static class SmartCrop
         }
         finally
         {
-            ArrayPool<float>.Shared.Return(pixR);
-            ArrayPool<float>.Shared.Return(pixG);
-            ArrayPool<float>.Shared.Return(pixB);
+            LargeBufferPool<float>.Shared.Return(pixR);
+            LargeBufferPool<float>.Shared.Return(pixG);
+            LargeBufferPool<float>.Shared.Return(pixB);
         }
 
         return colorVar;
@@ -604,7 +604,7 @@ public static class SmartCrop
         }
 
         // Pass 2: Assign rarity score to each pixel
-        var saliencyMap = ArrayPool<float>.Shared.Rent(width * height);
+        var saliencyMap = LargeBufferPool<float>.Shared.Rent(width * height);
         Parallel.For(0, height, y =>
         {
             var row = source.GetPixelRow(y);
@@ -627,7 +627,7 @@ public static class SmartCrop
     /// </summary>
     static double[] BuildIntegralImageClamped(float[] values, int width, int height)
     {
-        var integral = ArrayPool<double>.Shared.Rent((width + 1) * (height + 1));
+        var integral = LargeBufferPool<double>.Shared.Rent((width + 1) * (height + 1));
         int stride = width + 1;
 
         for (int i = 0; i < stride; i++) integral[i] = 0;
@@ -691,7 +691,7 @@ public static class SmartCrop
 
     static float[] BuildLocalEntropyMap(byte[] grayscale, int width, int height, int blockSize)
     {
-        var entropyMap = ArrayPool<float>.Shared.Rent(width * height);
+        var entropyMap = LargeBufferPool<float>.Shared.Rent(width * height);
         int halfBlock = blockSize / 2;
 
         // p log2 p for every bin count of a full (interior) window, the same expression the loop evaluates
@@ -754,7 +754,7 @@ public static class SmartCrop
 
     static double[] BuildIntegralImage(float[] values, int width, int height)
     {
-        var integral = ArrayPool<double>.Shared.Rent((width + 1) * (height + 1));
+        var integral = LargeBufferPool<double>.Shared.Rent((width + 1) * (height + 1));
         int stride = width + 1;
 
         // First row and column are zero (already from Rent default for new arrays,

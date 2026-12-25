@@ -907,7 +907,7 @@ public static partial class HeifCoder
             int ssY = f0.Format is Av1.PixelFormat.Yuv420P or Av1.PixelFormat.Yuv420P10 or Av1.PixelFormat.Yuv420P12 ? 1 : 0;
             int cw = (outW + ssX) >> ssX, chh = (outH + ssY) >> ssY;
             int ySize = outW * outH, cSize = cw * chh;
-            byte[] buf = System.Buffers.ArrayPool<byte>.Shared.Rent(ySize + 2 * cSize);
+            byte[] buf = LargeBufferPool<byte>.Shared.Rent(ySize + 2 * cSize);
             ushort[]? y16 = null, u16 = null, v16 = null;
             if (bd > 8) { y16 = new ushort[ySize]; u16 = new ushort[cSize]; v16 = new ushort[cSize]; }
             for (int i = 0; i < yuvs.Count; i++)
@@ -3298,7 +3298,7 @@ public static partial class HeifCoder
         var u = mono ? Neutral() : LibyuvScale.ScalePlane(Src(f.UPlane, f.UPlane16, f.UStride, scw, sch), f.UStride, scw, sch, dcw, dch, hbd);
         var v = mono ? Neutral() : LibyuvScale.ScalePlane(Src(f.VPlane, f.VPlane16, f.VStride, scw, sch), f.VStride, scw, sch, dcw, dch, hbd);
         int ySize = w * h, cSize = dcw * dch;
-        byte[] buf = System.Buffers.ArrayPool<byte>.Shared.Rent(ySize + 2 * cSize);
+        byte[] buf = LargeBufferPool<byte>.Shared.Rent(ySize + 2 * cSize);
         int bdShift = f.BitDepth - 8, bdRound = bdShift > 0 ? 1 << (bdShift - 1) : 0;
         void Put8(ushort[] p, int off) { for (int i = 0; i < p.Length; i++) buf[off + i] = (byte)Math.Min(255, (p[i] + bdRound) >> bdShift); }
         Put8(y, 0); Put8(u, ySize); Put8(v, ySize + cSize);

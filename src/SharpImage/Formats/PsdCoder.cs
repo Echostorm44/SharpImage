@@ -144,7 +144,7 @@ public static class PsdCoder
         var channelData = new byte[readChannels][];
         for (int c = 0;c < readChannels;c++)
         {
-            channelData[c] = ArrayPool<byte>.Shared.Rent(channelBufSize);
+            channelData[c] = LargeBufferPool<byte>.Shared.Rent(channelBufSize);
         }
 
         try
@@ -268,7 +268,7 @@ public static class PsdCoder
         finally
         {
             for (int c = 0; c < readChannels; c++)
-                ArrayPool<byte>.Shared.Return(channelData[c]);
+                LargeBufferPool<byte>.Shared.Return(channelData[c]);
         }
     }
 
@@ -680,7 +680,7 @@ public static class PsdCoder
         int channelBufSize = w * h * bytesPerChannel;
         var channelData = new byte[readChannels][];
         for (int c = 0; c < readChannels; c++)
-            channelData[c] = ArrayPool<byte>.Shared.Rent(channelBufSize);
+            channelData[c] = LargeBufferPool<byte>.Shared.Rent(channelBufSize);
 
         try
         {
@@ -767,7 +767,7 @@ public static class PsdCoder
         finally
         {
             for (int c = 0; c < readChannels; c++)
-                ArrayPool<byte>.Shared.Return(channelData[c]);
+                LargeBufferPool<byte>.Shared.Return(channelData[c]);
         }
     }
     public static byte[] Encode(ImageFrame image)
@@ -811,7 +811,7 @@ public static class PsdCoder
         var channels = new byte[psdChannels][];
         for (int c = 0;c < psdChannels;c++)
         {
-            channels[c] = ArrayPool<byte>.Shared.Rent(channelBufSizeEnc);
+            channels[c] = LargeBufferPool<byte>.Shared.Rent(channelBufSizeEnc);
         }
 
         try
@@ -848,7 +848,7 @@ public static class PsdCoder
         var compressedRows = new byte[psdChannels * h][];
         var rowByteCounts = new ushort[psdChannels * h];
 
-        var compBuffer = ArrayPool<byte>.Shared.Rent(rowByteSize * 2);
+        var compBuffer = LargeBufferPool<byte>.Shared.Rent(rowByteSize * 2);
         try
         {
             for (int c = 0;c < psdChannels;c++)
@@ -868,7 +868,7 @@ public static class PsdCoder
         }
         finally
         {
-            ArrayPool<byte>.Shared.Return(compBuffer);
+            LargeBufferPool<byte>.Shared.Return(compBuffer);
         }
 
         // Write row byte counts
@@ -888,7 +888,7 @@ public static class PsdCoder
         finally
         {
             for (int c = 0; c < psdChannels; c++)
-                ArrayPool<byte>.Shared.Return(channels[c]);
+                LargeBufferPool<byte>.Shared.Return(channels[c]);
         }
     }
 

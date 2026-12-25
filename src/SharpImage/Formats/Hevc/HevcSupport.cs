@@ -1,6 +1,7 @@
 // Support types for the vendored HEVC decoder (from MediaKernel), used to decode HEIC still
 // images (HEIC = an HEVC intra frame in a HEIF/ISOBMFF container). These replace the small
 // MediaKernel runtime surface the decoder needs so it builds standalone inside SharpImage.
+using SharpImage.Core;
 using System;
 using System.Buffers;
 using System.Diagnostics;
@@ -80,6 +81,6 @@ internal sealed class DecodedVideoFrame : IDisposable
         }
 
         disposed = true;
-        ArrayPool<byte>.Shared.Return(rentedBuffer);
+        LargeBufferPool<byte>.Shared.Return(rentedBuffer);
     }
 }

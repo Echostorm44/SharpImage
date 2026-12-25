@@ -179,7 +179,7 @@ public static class ExrCoder
         if (floatPixelCountLong > int.MaxValue)
             throw new InvalidDataException($"EXR image dimensions {width}x{height} with {outputChannels} channels exceed maximum buffer size.");
         int floatPixelCount = (int)floatPixelCountLong;
-        float[] floatPixels = ArrayPool<float>.Shared.Rent(floatPixelCount);
+        float[] floatPixels = LargeBufferPool<float>.Shared.Rent(floatPixelCount);
         Array.Clear(floatPixels, 0, floatPixelCount);
         try
         {
@@ -289,7 +289,7 @@ public static class ExrCoder
         }
         finally
         {
-            ArrayPool<float>.Shared.Return(floatPixels);
+            LargeBufferPool<float>.Shared.Return(floatPixels);
         }
     }
 

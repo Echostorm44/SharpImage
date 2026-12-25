@@ -9,8 +9,8 @@ namespace SharpImage.Core;
 /// </summary>
 public static class PixelBufferPool
 {
-    private static readonly ArrayPool<ushort> QuantumPool = ArrayPool<ushort>.Shared;
-    private static readonly ArrayPool<byte> BytePool = ArrayPool<byte>.Shared;
+    private static readonly ArrayPool<ushort> QuantumPool = LargeBufferPool<ushort>.Shared;
+    private static readonly ArrayPool<byte> BytePool = LargeBufferPool<byte>.Shared;
 
     /// <summary>
     /// Rents a quantum (ushort) buffer of at least the specified length. The returned array may be larger than

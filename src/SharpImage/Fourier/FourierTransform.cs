@@ -174,8 +174,8 @@ public static class FourierTransform
     private static void FFT2D(double[] real, double[] imag, int width, int height, bool forward)
     {
         // Pool temp arrays instead of allocating per call
-        var rowRBuf = ArrayPool<double>.Shared.Rent(Math.Max(width, height));
-        var rowIBuf = ArrayPool<double>.Shared.Rent(Math.Max(width, height));
+        var rowRBuf = LargeBufferPool<double>.Shared.Rent(Math.Max(width, height));
+        var rowIBuf = LargeBufferPool<double>.Shared.Rent(Math.Max(width, height));
 
         try
         {
@@ -208,8 +208,8 @@ public static class FourierTransform
         }
         finally
         {
-            ArrayPool<double>.Shared.Return(rowRBuf);
-            ArrayPool<double>.Shared.Return(rowIBuf);
+            LargeBufferPool<double>.Shared.Return(rowRBuf);
+            LargeBufferPool<double>.Shared.Return(rowIBuf);
         }
     }
 

@@ -246,7 +246,7 @@ public static class Resize
 
         // Pass 1: Horizontal resize (srcWidth → newWidth, keeping srcHeight)
         int tempStride = newWidth * channels;
-        var tempBuffer = ArrayPool<float>.Shared.Rent(tempStride * srcHeight);
+        var tempBuffer = LargeBufferPool<float>.Shared.Rent(tempStride * srcHeight);
 
         try
         {
@@ -379,7 +379,7 @@ public static class Resize
                 int rowLen = newWidth * channels;
 
                 // Rent a float accumulator for this output row
-                var accBuf = ArrayPool<float>.Shared.Rent(rowLen);
+                var accBuf = LargeBufferPool<float>.Shared.Rent(rowLen);
                 try
                 {
                     var acc = accBuf.AsSpan(0, rowLen);
@@ -447,7 +447,7 @@ public static class Resize
                 }
                 finally
                 {
-                    ArrayPool<float>.Shared.Return(accBuf);
+                    LargeBufferPool<float>.Shared.Return(accBuf);
                 }
             });
 
@@ -455,7 +455,7 @@ public static class Resize
         }
         finally
         {
-            ArrayPool<float>.Shared.Return(tempBuffer);
+            LargeBufferPool<float>.Shared.Return(tempBuffer);
         }
     }
 

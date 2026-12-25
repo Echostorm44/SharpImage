@@ -541,11 +541,11 @@ public static class ColorAdjust
         int topCount = Math.Max(1, pixelCount / 1000);
 
         // Use partial sort instead of full LINQ OrderByDescending — find top-N threshold
-        var darkCopy = ArrayPool<double>.Shared.Rent(pixelCount);
+        var darkCopy = LargeBufferPool<double>.Shared.Rent(pixelCount);
         Array.Copy(darkChannel, darkCopy, pixelCount);
         Array.Sort(darkCopy, 0, pixelCount);
         double threshold = darkCopy[pixelCount - topCount];
-        ArrayPool<double>.Shared.Return(darkCopy);
+        LargeBufferPool<double>.Shared.Return(darkCopy);
 
         double atmR = 0, atmG = 0, atmB = 0;
         int atmCount = 0;
